@@ -1,0 +1,469 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SpaceJosh</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=Unbounded:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root {
+  /* Layout idea: the nebula is the room; a small hero up top, then a loose
+     constellation of portals, each a doorway with a handwritten label. */
+  --void: #04030a;          /* deep space, behind and inside everything */
+  --ink: #f4f1ff;           /* main text */
+  --ink-soft: #c9c3e6;      /* secondary text */
+  --aura: #2ff5c8;          /* the teal glow from the headshot */
+  --panel: rgba(8, 6, 20, 0.72);
+  --font-display: "Unbounded", "Trebuchet MS", "Segoe UI", sans-serif;
+  --font-hand: "Caveat", "Segoe Print", "Comic Sans MS", cursive;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; min-height: 100%; }
+body {
+  background: var(--void);
+  color: var(--ink);
+  font-family: var(--font-display);
+  -webkit-font-smoothing: antialiased;
+  overflow-x: hidden;
+}
+
+/* Nebula backdrop, fixed behind the page */
+.sky {
+  position: fixed; inset: 0; z-index: 0;
+  background: var(--void) url("nebula.jpg") center / cover no-repeat;
+}
+.sky::after {
+  content: ""; position: absolute; inset: 0;
+  background:
+    radial-gradient(ellipse at 50% 45%, rgba(4,3,10,0.15) 0%, rgba(4,3,10,0.55) 70%, rgba(4,3,10,0.85) 100%);
+}
+
+main {
+  position: relative; z-index: 1;
+  max-width: 1080px; margin: 0 auto;
+  padding: clamp(28px, 6vw, 64px) clamp(16px, 4vw, 40px) 72px;
+}
+.view[hidden] { display: none; }
+
+/* ---------- Hero ---------- */
+.hero {
+  display: flex; align-items: center; gap: clamp(20px, 4vw, 44px);
+  flex-wrap: wrap;
+}
+.headshot {
+  width: clamp(132px, 22vw, 190px); aspect-ratio: 1; flex: none;
+  border-radius: 50%;
+  object-fit: cover; object-position: 50% 30%;
+  border: 3px solid var(--aura);
+  box-shadow: 0 0 22px var(--aura), 0 0 70px rgba(47,245,200,0.45);
+  animation: breathe 5s ease-in-out infinite;
+}
+@keyframes breathe {
+  50% { box-shadow: 0 0 34px var(--aura), 0 0 110px rgba(47,245,200,0.6); }
+}
+.hero-text { flex: 1 1 300px; min-width: 0; }
+h1 {
+  margin: 0;
+  font-weight: 600;
+  font-size: clamp(2rem, 6vw, 3.1rem);
+  line-height: 1.15;
+  display: flex; flex-direction: column; align-items: flex-start; gap: 6px;
+  letter-spacing: 0.01em;
+  text-wrap: balance;
+  text-shadow: 0 2px 18px rgba(4,3,10,0.9);
+}
+h1 .bar { color: var(--aura); font-weight: 400; padding: 0 0.15em; }
+.sub {
+  margin: 10px 0 0;
+  font-family: var(--font-hand);
+  font-weight: 700;
+  font-size: clamp(1.6rem, 4vw, 2.2rem);
+  color: var(--ink-soft);
+  text-shadow: 0 2px 14px rgba(4,3,10,0.95);
+}
+
+/* ---------- Portals ---------- */
+.portals {
+  margin-top: clamp(36px, 7vw, 72px);
+  display: flex; flex-wrap: wrap;
+  justify-content: center; align-items: flex-start;
+  gap: clamp(26px, 5vw, 56px) clamp(18px, 4vw, 48px);
+}
+.duo { display: flex; align-items: flex-end; }
+.duo .portal-link:last-child { margin-left: -18px; margin-bottom: -34px; }
+
+.portal-link {
+  --size: 170px;
+  display: flex; flex-direction: column; align-items: center; gap: 6px;
+  width: calc(var(--size) + 20px);
+  color: var(--ink); text-decoration: none;
+  border-radius: 18px;
+}
+.portal-link:focus-visible { outline: 2px solid var(--c1); outline-offset: 6px; }
+.lower { margin-top: 44px; }
+
+.portal {
+  position: relative;
+  width: var(--size); aspect-ratio: 1;
+  border-radius: 50%;
+  transition: transform 0.35s cubic-bezier(.2,.9,.3,1.3), filter 0.35s;
+  filter: drop-shadow(0 0 18px var(--c1));
+}
+.portal-link:hover .portal, .portal-link:focus-visible .portal {
+  transform: scale(1.08);
+  filter: drop-shadow(0 0 30px var(--c1)) brightness(1.15);
+}
+/* swirling ring */
+.portal::before {
+  content: ""; position: absolute; inset: 0; border-radius: 50%;
+  background: conic-gradient(from 0deg,
+    var(--c1), var(--c2) 18%, transparent 30%, var(--c3) 46%, var(--c1) 60%,
+    transparent 72%, var(--c2) 86%, var(--c1));
+  -webkit-mask: radial-gradient(circle, transparent 36%, #000 52%, #000 62%, transparent 72%);
+          mask: radial-gradient(circle, transparent 36%, #000 52%, #000 62%, transparent 72%);
+  filter: blur(5px);
+  animation: spin 9s linear infinite;
+}
+/* the hole */
+.portal::after {
+  content: ""; position: absolute; inset: 22%; border-radius: 50%;
+  background: radial-gradient(circle, var(--void) 35%, color-mix(in srgb, var(--c1) 35%, var(--void)) 78%, var(--c2) 100%);
+  box-shadow: inset 0 0 22px var(--void), 0 0 18px var(--c1);
+}
+.portal canvas {
+  position: absolute; inset: -8%; width: 116%; height: 116%;
+  z-index: 2; pointer-events: none;
+}
+.portal-link:hover .portal::before { animation-duration: 3.5s; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+.emoji {
+  position: absolute; z-index: 3; inset: 0;
+  display: grid; place-items: center;
+  font-size: calc(var(--size) * 0.3); line-height: 1;
+  animation: bob2 4s ease-in-out infinite;
+}
+@keyframes bob2 { 50% { transform: translateY(-5%) rotate(-6deg); } }
+@media (prefers-reduced-motion: reduce) { .emoji { animation: none; } }
+.steven {
+  position: absolute; z-index: 3;
+  left: 50%; top: 50%; width: 34%;
+  transform: translate(-50%, -50%);
+  animation: bob 4s ease-in-out infinite;
+  filter: drop-shadow(0 0 8px rgba(255,255,255,0.55));
+}
+@keyframes bob {
+  50% { transform: translate(-50%, -58%) rotate(-6deg); }
+}
+
+.label {
+  font-family: var(--font-hand);
+  font-weight: 700;
+  font-size: 1.5rem; line-height: 1.1;
+  text-align: center; text-wrap: balance;
+  text-shadow: 0 0 12px var(--c1), 0 2px 10px rgba(4,3,10,1);
+}
+.label.shout {
+  font-family: var(--font-display); font-weight: 800;
+  font-size: 1.05rem; letter-spacing: 0.06em; margin-top: 6px;
+}
+
+.purple { --size: 215px; --c1: #a855f7; --c2: #6d5bff; --c3: #e879f9; }
+.pink   { --size: 125px; --c1: #ff5fb7; --c2: #ff9ad5; --c3: #c94bff; }
+.green  { --size: 185px; --c1: #3dff8f; --c2: #b6ff3d; --c3: #19e6c3; }
+.orange { --size: 165px; --c1: #ff9a2e; --c2: #ffd23d; --c3: #ff5a36; }
+.blue   { --size: 170px; --c1: #6fd6ff; --c2: #9af3ff; --c3: #5a8dff; }
+.white  { --size: 190px; --c1: #ffffff; --c2: #dfe8ff; --c3: #fff3d6; }
+.pink .label { font-size: 1.3rem; }
+
+/* ---------- Connect ---------- */
+.back {
+  display: inline-block; margin-bottom: 26px;
+  font-family: var(--font-hand); font-weight: 700; font-size: 1.5rem;
+  color: var(--ink-soft); text-decoration: none;
+}
+.back:hover, .back:focus-visible { color: var(--ink); }
+.card {
+  max-width: 640px; margin: 0 auto;
+  padding: clamp(24px, 5vw, 44px);
+  background: var(--panel);
+  border: 1px solid rgba(255,255,255,0.55);
+  border-radius: 28px;
+  box-shadow: 0 0 34px rgba(255,255,255,0.28), inset 0 0 40px rgba(255,255,255,0.05);
+  backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+}
+.card h2 {
+  margin: 0 0 14px;
+  font-weight: 800; font-size: clamp(1.6rem, 5vw, 2.4rem);
+  letter-spacing: 0.03em;
+  text-shadow: 0 0 22px rgba(255,255,255,0.7);
+}
+.card p {
+  margin: 0;
+  font-family: var(--font-hand); font-weight: 600;
+  font-size: 1.6rem; line-height: 1.3;
+  color: var(--ink);
+}
+.card p a { color: var(--aura); text-underline-offset: 3px; }
+.details {
+  list-style: none; margin: 28px 0 0; padding: 0;
+  display: grid; gap: 12px;
+}
+.details li {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px;
+  padding: 14px 16px;
+  border: 1px solid rgba(255,255,255,0.18); border-radius: 16px;
+  background: rgba(255,255,255,0.05);
+}
+.details .k {
+  flex: none; width: 5.6em;
+  font-size: 0.68rem; letter-spacing: 0.14em; text-transform: uppercase;
+  color: var(--ink-soft);
+}
+.details a {
+  flex: 1 1 200px; min-width: 0;
+  color: var(--ink); font-size: 0.88rem; font-weight: 400;
+  overflow-wrap: anywhere; text-underline-offset: 4px;
+}
+.details a:hover, .details a:focus-visible { color: var(--aura); }
+.copy {
+  flex: none;
+  font: 600 0.7rem var(--font-display); letter-spacing: 0.08em; text-transform: uppercase;
+  color: var(--void); background: var(--ink);
+  border: 0; border-radius: 999px; padding: 8px 14px; cursor: pointer;
+}
+.copy:hover { background: var(--aura); }
+.copy:focus-visible, .back:focus-visible, .card a:focus-visible { outline: 2px solid var(--aura); outline-offset: 3px; }
+
+h1 .l1, h1 .l2 { display: inline-block; white-space: nowrap; }
+h1 .l2 {
+  font-size: 0.42em; font-weight: 400; letter-spacing: 0;
+  color: var(--aura);
+  text-decoration: underline; text-decoration-color: rgba(47,245,200,0.45);
+  text-underline-offset: 0.3em;
+}
+h1 .l2:hover, h1 .l2:focus-visible { color: var(--ink); text-decoration-color: currentColor; }
+h1 .l2:focus-visible { outline: 2px solid var(--aura); outline-offset: 4px; }
+
+/* Opening sequence: hero slides in from the left, then portals pop in */
+@keyframes slideIn { from { transform: translateX(-110vw); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes popIn { 0% { transform: scale(0) rotate(-140deg); opacity: 0; } 70% { transform: scale(1.12) rotate(8deg); opacity: 1; } 100% { transform: none; opacity: 1; } }
+.purple { --d: 0; } .pink { --d: 1; } .green { --d: 2; } .orange { --d: 3; } .blue { --d: 4; } .white { --d: 5; }
+@media (prefers-reduced-motion: no-preference) {
+  .intro .headshot { animation: slideIn 0.9s cubic-bezier(.2,.8,.2,1) both, breathe 5s ease-in-out 1s infinite; }
+  .intro h1 { animation: slideIn 0.9s cubic-bezier(.2,.8,.2,1) 0.18s both; }
+  .intro .sub { animation: slideIn 0.9s cubic-bezier(.2,.8,.2,1) 0.36s both; }
+  .intro .portal-link { animation: popIn 0.7s cubic-bezier(.2,.8,.3,1) calc(1.3s + var(--d) * 0.16s) both; }
+}
+
+@media (max-width: 520px) {
+  h1 { align-items: center; }
+  .hero { flex-direction: column; text-align: center; }
+  .hero-text { flex-basis: auto; }
+  .purple { --size: 180px; }
+  .pink { --size: 110px; }
+  .green, .white { --size: 160px; }
+  .orange, .blue { --size: 145px; }
+  .lower { margin-top: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .portal::before, .steven, .headshot { animation: none; }
+  .portal { transition: none; }
+}
+</style>
+</head>
+<body class="intro">
+<div class="sky" aria-hidden="true"></div>
+
+<main>
+  <!-- Home -->
+  <section class="view" id="view-home">
+    <header class="hero">
+      <img class="headshot" src="headshot.jpg" alt="Josh smiling in a floral shirt, glowing against a starfield">
+      <div class="hero-text">
+        <h1><span class="l1">PhD Student</span><a class="l2" href="https://www.seti.org/people/joshua-bardwell/" target="_blank" rel="noopener">SETI Educational Affiliate</a></h1>
+        <p class="sub">I make cool things for science...</p>
+      </div>
+    </header>
+
+    <nav class="portals" aria-label="Portals">
+      <div class="duo">
+        <a class="portal-link purple" href="https://www.instagram.com/spacejosh20/" target="_blank" rel="noopener">
+          <span class="portal"><canvas aria-hidden="true"></canvas><span class="emoji" aria-hidden="true">📱</span></span>
+          <span class="label">Personal Instagram</span>
+        </a>
+        <a class="portal-link pink" href="https://www.instagram.com/cosmic_ambassadors/" target="_blank" rel="noopener">
+          <span class="portal"><canvas aria-hidden="true"></canvas><span class="emoji" aria-hidden="true">🧑‍🚀</span></span>
+          <span class="label">I also co-made this instagram...</span>
+        </a>
+      </div>
+
+      <a class="portal-link green lower" href="https://spacepenguin.lovable.app/" target="_blank" rel="noopener">
+        <span class="portal"><canvas aria-hidden="true"></canvas><img class="steven" src="steven.png" alt=""></span>
+        <span class="label">My pet space penguin... Steven!</span>
+      </a>
+
+      <a class="portal-link orange" href="https://spacejosh20.substack.com/" target="_blank" rel="noopener">
+        <span class="portal"><canvas aria-hidden="true"></canvas><span class="emoji" aria-hidden="true">💌</span></span>
+        <span class="label">Substack if u prefer written stuff</span>
+      </a>
+
+      <a class="portal-link blue lower" href="https://www.etsy.com/shop/StupidSpaceStuff" target="_blank" rel="noopener">
+        <span class="portal"><canvas aria-hidden="true"></canvas><span class="emoji" aria-hidden="true">👕</span></span>
+        <span class="label">and ofc gotta love making swag!</span>
+      </a>
+
+      <a class="portal-link white" href="#connect">
+        <span class="portal"><canvas aria-hidden="true"></canvas><span class="emoji" aria-hidden="true">🤝</span></span>
+        <span class="label shout">LET'S CONNECT!</span>
+      </a>
+    </nav>
+  </section>
+
+  <!-- Connect -->
+  <section class="view" id="view-connect" hidden>
+    <a class="back" href="#home">&larr; back to the portals</a>
+    <div class="card">
+      <h2>LET'S CONNECT!</h2>
+      <p>Wanna book me for a <a href="https://share.google/xzhlQqOhj2WOmbXh7" target="_blank" rel="noopener">stargazing event</a>? Speaking gig? Video collab? Or just wanna say heyyyyyy? I'm here for it! Just shoot me an email or DM on LinkedIn (or Insta). TTYS!</p>
+      <ul class="details">
+        <li>
+          <span class="k">Email</span>
+          <a href="mailto:josh.bardwell99@gmail.com">josh.bardwell99@gmail.com</a>
+          <button class="copy" id="copy-email" type="button">Copy</button>
+        </li>
+        <li>
+          <span class="k">LinkedIn</span>
+          <a href="https://www.linkedin.com/in/joshua-bardwell/" target="_blank" rel="noopener">linkedin.com/in/joshua-bardwell</a>
+        </li>
+        <li>
+          <span class="k">Insta</span>
+          <a href="https://www.instagram.com/spacejosh20/" target="_blank" rel="noopener">@spacejosh20</a>
+        </li>
+      </ul>
+    </div>
+  </section>
+</main>
+
+<script>
+(function () {
+  /* ---- Intro plays once, on first load only ---- */
+  setTimeout(function () { document.body.classList.remove('intro'); }, 3400);
+
+  /* ---- Make the SETI line exactly as wide as "PhD Student" ---- */
+  var l1 = document.querySelector('h1 .l1'), l2 = document.querySelector('h1 .l2');
+  function fit() {
+    l2.style.fontSize = '';
+    var w1 = l1.offsetWidth, w2 = l2.offsetWidth;
+    if (w1 && w2) l2.style.fontSize = (parseFloat(getComputedStyle(l2).fontSize) * w1 / w2) + 'px';
+  }
+  fit();
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(fit);
+  window.addEventListener('resize', fit);
+
+  /* ---- Views ---- */
+  var home = document.getElementById('view-home');
+  var connect = document.getElementById('view-connect');
+  function route() {
+    var onConnect = location.hash === '#connect';
+    home.hidden = onConnect;
+    connect.hidden = !onConnect;
+    window.scrollTo(0, 0);
+    if (!onConnect) { resizeAll(); fit(); }
+  }
+  window.addEventListener('hashchange', route);
+
+  /* ---- Copy email ---- */
+  var copyBtn = document.getElementById('copy-email');
+  copyBtn.addEventListener('click', function () {
+    var done = function (t) { copyBtn.textContent = t; setTimeout(function () { copyBtn.textContent = 'Copy'; }, 1600); };
+    try {
+      navigator.clipboard.writeText('josh.bardwell99@gmail.com').then(function () { done('Copied!'); }, function () { done('Select it'); });
+    } catch (e) { done('Select it'); }
+  });
+
+  /* ---- Swirling portal particles ---- */
+  var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var portals = [];
+  var RIN = 0.36, ROUT = 0.98;
+
+  function makePortal(link) {
+    var el = link.querySelector('.portal');
+    var cs = getComputedStyle(link);
+    var p = {
+      el: el, link: link, canvas: el.querySelector('canvas'),
+      colors: ['--c1', '--c2', '--c3'].map(function (v) { return cs.getPropertyValue(v).trim(); }),
+      parts: [], boost: 1, w: 0
+    };
+    p.ctx = p.canvas.getContext('2d');
+    link.addEventListener('pointerenter', function () { p.boost = 2.6; });
+    link.addEventListener('pointerleave', function () { p.boost = 1; });
+    return p;
+  }
+  function spawn(p, anywhere) {
+    return {
+      a: Math.random() * Math.PI * 2,
+      r: anywhere ? RIN + Math.random() * (ROUT - RIN) : ROUT - Math.random() * 0.08,
+      w: 0.5 + Math.random() * 0.7,
+      v: 0.035 + Math.random() * 0.06,
+      s: 0.8 + Math.random() * 1.8,
+      c: p.colors[(Math.random() * 3) | 0]
+    };
+  }
+  function resize(p) {
+    var w = p.canvas.clientWidth;
+    if (!w) return;
+    var dpr = Math.min(window.devicePixelRatio || 1, 2);
+    p.w = w; p.dpr = dpr;
+    p.canvas.width = p.canvas.height = Math.round(w * dpr);
+    var n = Math.round(70 + w * 0.5);
+    p.parts = [];
+    for (var i = 0; i < n; i++) p.parts.push(spawn(p, true));
+    if (reduce) { for (var k = 0; k < 40; k++) step(p, 1 / 30); }
+  }
+  function resizeAll() { portals.forEach(resize); }
+
+  function step(p, dt) {
+    var ctx = p.ctx, W = p.canvas.width, half = W / 2;
+    if (!W) return;
+    ctx.globalCompositeOperation = 'destination-out';
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = 'rgba(0,0,0,0.07)';
+    ctx.fillRect(0, 0, W, W);
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.lineCap = 'round';
+    for (var i = 0; i < p.parts.length; i++) {
+      var q = p.parts[i];
+      var x0 = half + Math.cos(q.a) * q.r * half, y0 = half + Math.sin(q.a) * q.r * half;
+      q.a += q.w * (0.6 / q.r) * dt * p.boost;
+      q.r -= q.v * dt * p.boost;
+      if (q.r < RIN) { p.parts[i] = spawn(p, false); continue; }
+      var x1 = half + Math.cos(q.a) * q.r * half, y1 = half + Math.sin(q.a) * q.r * half;
+      var t = (q.r - RIN) / (ROUT - RIN);
+      ctx.globalAlpha = Math.pow(Math.sin(Math.PI * t), 0.7) * 0.9;
+      ctx.strokeStyle = q.c;
+      ctx.lineWidth = q.s * p.dpr;
+      ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
+    }
+  }
+
+  var last = 0;
+  function frame(now) {
+    var dt = Math.min((now - last) / 1000, 0.05); last = now;
+    if (!document.hidden && !home.hidden) portals.forEach(function (p) { step(p, dt); });
+    requestAnimationFrame(frame);
+  }
+
+  document.querySelectorAll('.portal-link').forEach(function (l) { portals.push(makePortal(l)); });
+  route();
+  var rt;
+  window.addEventListener('resize', function () { clearTimeout(rt); rt = setTimeout(resizeAll, 200); });
+  if (!reduce) requestAnimationFrame(function (t) { last = t; frame(t); });
+})();
+</script>
+</body>
+</html>
