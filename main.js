@@ -47,6 +47,7 @@
     if (queued && !busy()) { var q = queued; queued = 0; nudge(q); }
   }
   function above() { return at === -1; }
+  function ground() { return at === 0; }
   function busy() { return trip && trip.t < (trip.kind === 'hop' || trip.kind === 'tilt' ? .8 : .93); }
   // a second, separate swipe while the first is still arriving is remembered, so it never feels ignored
   function nudge(dir) { if (busy()) { if (trip.kind === 'hop' && trip.t > .3) queued = dir; return; } goTo(at === -1 ? 0 : at === 0 && dir > 0 ? 2 : at === 2 && dir < 0 ? 0 : at + dir); }
@@ -65,12 +66,12 @@
     sum += y; if (Math.abs(sum) > 14) { spent = true; nudge(sum > 0 ? 1 : -1); }
   }, { passive: false });
   // touch: decided once per finger, as soon as the direction is clear
-  var touch = null;
+  var touch = null, pulls = false;  // pulls: this person drags the page down to go on, as the words on the first screen can be read
   addEventListener('touchstart', function (e) { touch = e.touches.length === 1 ? { y: e.touches[0].clientY, x: e.touches[0].clientX, used: false } : null; }, { passive: true });
   addEventListener('touchmove', function (e) {
     if (!touch || e.touches.length > 1) return; var dy = touch.y - e.touches[0].clientY, dx = touch.x - e.touches[0].clientX, dir = dy > 0 ? 1 : -1;
     if (!touch.used && cardScrolls(e.target, dir)) { touch.used = true; touch.native = true; } if (touch.native) return;
-    if (e.cancelable) e.preventDefault(); if (!touch.used && Math.abs(dy) > 18 && Math.abs(dy) > Math.abs(dx)) { touch.used = true; nudge(dir); }
+    if (e.cancelable) e.preventDefault(); if (!touch.used && Math.abs(dy) > 18 && Math.abs(dy) > Math.abs(dx)) { touch.used = true; if (at === -1) pulls = dir < 0; nudge(pulls && at !== CONNECT ? -dir : dir); }
   }, { passive: false });
   addEventListener('touchend', function () { touch = null; }, { passive: true });
   addEventListener('keydown', function (e) {
@@ -83,6 +84,7 @@
   $('fall').addEventListener('click', function () { SJSound.on(); goTo(2); });
   more.addEventListener('click', function () { nudge(1); });
   $('down').addEventListener('click', function () { goTo(0); });
+  $('further').addEventListener('click', function () { SJSound.on(); goTo(2); });
   $('again').addEventListener('click', function () { goTo(0); });
   $('copy').addEventListener('click', function () { var b = $('copy'), done = function (t) { b.textContent = t; setTimeout(function () { b.textContent = 'Copy'; }, 1600); }; try { navigator.clipboard.writeText('josh.bardwell99@gmail.com').then(function () { done('Copied!'); }, function () { done('Select it'); }); } catch (x) { done('Select it'); } });
 
@@ -104,7 +106,6 @@
   function placeTitle() {
     h1.style.transform = 'none'; open.firstElementChild.style.transform = 'none'; var r = h1.getBoundingClientRect();
     home.k = Math.max(1, Math.min(2.1, Math.min(innerWidth * (innerWidth < innerHeight ? .78 : .6), 900) / r.width, innerHeight * .42 / r.height)); home.y = innerHeight * .485 - (r.top + r.height / 2);
-    open.style.setProperty('--under', Math.min(meadow.foot + innerHeight * .03, innerHeight - $('fall').offsetHeight - 18).toFixed(1) + 'px');
   }
   var fly = SJ.Butterfly($('butterfly'), function () { var r = perch.getBoundingClientRect(); return [r.left + r.width * SEAT[0], r.top + r.height * SEAT[1], r.height * SEAT[2]]; }, reduce), SEAT = [.5, .17, .78];
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(placeTitle);
@@ -138,7 +139,7 @@
 
     var o = 1 - clamp(s / .3); open.style.opacity = o; open.style.visibility = o > .01 ? 'visible' : 'hidden'; open.firstElementChild.style.transform = 'translateY(' + (-low * 160) + 'px)';
     h1.style.visibility = up > .3 ? '' : 'hidden'; h1.style.transform = 'translateY(' + (home.y - (1 - up) * innerHeight * 1.3).toFixed(2) + 'px) scale(' + home.k.toFixed(4) + ')';
-    if (bloomed || worded) invite = Math.min(1, invite + dt / .8); var f = clamp(1 - up * 3.2) * invite * invite * (3 - 2 * invite); $('fall').style.opacity = f; $('fall').style.visibility = f > .01 ? '' : 'hidden'; $('down').classList.toggle('on', above() && up > .97);
+    if (bloomed || worded) invite = Math.min(1, invite + dt / .8); var f = clamp(1 - up * 3.2) * invite * invite * (3 - 2 * invite); $('fall').style.opacity = f; $('fall').style.visibility = f > .01 ? '' : 'hidden'; $('down').classList.toggle('on', above() && up > .97); $('further').classList.toggle('on', ground() && invite >= 1 && s < .02 && !up);
     $('sound').classList.toggle('wait', up > .3 && !SJSound.playing()); fly.tick(dt, above() && up > .45, s);
     $('leak').style.opacity = (.75 + .25 * (1 - clamp((s - .6) / .5))) * (1 - .85 * up);
     SJSound.depth(clamp((s - .15) / 1.0));
@@ -194,7 +195,7 @@
   }
   /* the words catch the light one letter at a time, then give off a few sparkles */
   function lightWords() {
-    var b = $('fall'), o = overlay(5), g = o.g, t = 0, made = 0, dust = [], N = letters.length, STEP = .017, box = b.getBoundingClientRect(), where = letters.map(function (l) { var r = l.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2, r.height]; });
+    var b = $('fall'), o = overlay(5), g = o.g, t = 0, made = 0, dust = [], N = letters.length, STEP = .028, box = b.getBoundingClientRect(), where = letters.map(function (l) { var r = l.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2, r.height]; });
     letters.forEach(function (l, i) { l.style.animationDelay = i * STEP + 's'; }); b.classList.add('lit'); SJSound.glints();
     return function (dt) {
       t += dt; g.clearRect(0, 0, innerWidth, innerHeight); o.c.style.opacity = open.style.opacity;
