@@ -50,14 +50,6 @@ a { color: var(--aura); text-underline-offset: 4px; }
 .sound i b:nth-child(2) { animation-delay: -.5s !important } .sound i b:nth-child(3) { animation-delay: -.25s !important } .sound i b:nth-child(4) { animation-delay: -.7s !important }
 @keyframes eq { from { height: 3px } to { height: 16px } }
 
-/* dusk: the page before the first tap */
-.gate { position: fixed; inset: 0; z-index: 8; width: 100%; border: 0; padding: 0; cursor: pointer; background: linear-gradient(rgba(10,5,30,.95), rgba(24,8,40,.86) 45%, rgba(8,4,20,.95)); display: grid; place-items: center; transition: opacity 1.2s ease; }
-.gate span { font: 400 clamp(1.9rem, 6.5vw, 3rem)/1.1 var(--hand); color: var(--lime); text-shadow: .06em .06em 0 #0a0612; opacity: 0; transition: opacity .5s; }
-.gate.ask span { opacity: 1; animation: breathe 2.4s ease-in-out infinite; }
-.gate.gone { opacity: 0; pointer-events: none; }
-.gate:focus-visible { outline: none; }
-@keyframes breathe { 0%, 100% { transform: scale(1) } 50% { transform: scale(1.07) } }
-
 /* shooting star */
 .star { position: fixed; right: 0; top: 0; z-index: 5; width: 220px; height: 90px; pointer-events: none; }
 
@@ -192,18 +184,16 @@ a { color: var(--aura); text-underline-offset: 4px; }
   </div>
 </section>
 
-<button class="gate" id="gate" type="button"><span>tap to open</span></button>
-
 <button class="more" id="more" type="button" aria-label="Next"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8l8 8 8-8"/></svg></button>
 
 <button class="sound" id="sound" type="button" aria-pressed="false"><i aria-hidden="true"><b></b><b></b><b></b><b></b></i><span>Sound on</span></button>
 <div class="nogl" id="nogl"><p>Your browser can't draw the rabbit hole.<br>The <a href="https://joshwell99.github.io/SpaceJosh20/flat.html">flat version</a> has all the links.</p></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-<script src="sound.js?v=6"></script>
-<script src="meadow.js?v=6"></script>
-<script src="gunther.js?v=6"></script>
-<script src="hole.js?v=6"></script>
-<script src="main.js?v=6"></script>
+<script src="sound.js?v=7"></script>
+<script src="meadow.js?v=7"></script>
+<script src="gunther.js?v=7"></script>
+<script src="hole.js?v=7"></script>
+<script src="main.js?v=7"></script>
 </body>
 </html>
