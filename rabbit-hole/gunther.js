@@ -114,7 +114,7 @@ SJ.Nap = function (canvas, reduce) {
     try { R = new THREE.WebGLRenderer({ canvas: canvas, alpha: true, antialias: true, premultipliedAlpha: false }); } catch (e) { return false; }
     R.setClearColor(0, 0); tex = new THREE.TextureLoader().load('nebula.jpg'); tex.wrapS = tex.wrapT = THREE.MirroredRepeatWrapping; G = SJ.Gunther(tex, T, true); scene.add(G.g); size(); return true;
   }
-  function size() { if (!R) return; var w = canvas.clientWidth || 380, h = canvas.clientHeight || 260; R.setPixelRatio(Math.min(devicePixelRatio || 1, 1.5)); R.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); }
+  function size() { if (!R) return; var w = canvas.clientWidth || 380, h = canvas.clientHeight || 260; R.setPixelRatio(Math.min(devicePixelRatio || 1, 2.5)); R.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); }
   addEventListener('resize', size);
   var sm = function (a, b, x) { x = Math.min(1, Math.max(0, (x - a) / (b - a))); return x * x * (3 - 2 * x); };
   function draw(dt, time) {

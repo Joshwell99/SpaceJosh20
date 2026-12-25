@@ -86,7 +86,7 @@
   /* 3D */
   var canvas = $('scene'), renderer;
   try { if (!window.THREE) throw 0; renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: true }); } catch (x) { $('nogl').classList.add('show'); return; }
-  var small = Math.min(innerWidth, innerHeight) < 600, DPR = Math.min(devicePixelRatio || 1, 1.5);
+  var small = Math.min(innerWidth, innerHeight) < 600, DPR = Math.min(devicePixelRatio || 1, small ? 2.5 : 1.75), SHARP = Math.min(DPR, small ? 2 : 1.25);
   renderer.setClearColor(0x140a24, 1);
   var meadow = SJ.Meadow(small), hole = SJ.Hole(small, DPR, reduce), rt = new THREE.WebGLRenderTarget(4, 4), LU = meadow.lens.material.uniforms, LENS = .7;
   LU.uHole.value = rt.texture;
@@ -141,14 +141,20 @@
   }
   draw(0); warm(); THREE.DefaultLoadingManager.onLoad = function () { warm(); setTimeout(nap.warm, 400); };
 
-  var last = performance.now(), slow = 0, seen = 0;
+  var last = performance.now(), total = 0, seen = 0, tried = null, settled = false;
   requestAnimationFrame(function frame(now) {
     var raw = (now - last) / 1000, dt = Math.min(Math.max(raw, .001), .05); last = now; time += reduce ? dt * .25 : dt;
     frameMs = Math.max(Math.min(raw * 1000, 600), frameMs * .97);  // the slowest recent frame
     travel(dt);
     par.x += (mouse.x - par.x) * .05; par.y += (mouse.y - par.y) * .05; if (!trip) pick(s); draw(dt);
-    // if the device struggles, draw fewer pixels; the change waits until the view is resting
-    if (raw < .25 && ++seen > 40) { slow += ((raw > .021 ? 1 : 0) - slow) * .03; if (slow > .6 && DPR > .7 && !trip) { DPR = Math.max(.7, DPR * .8); slow = 0; seen = 0; resize(); } }
+    // Sharpness first. A steady 30 frames a second is normal (phones do that in Low Power Mode), so only a really slow
+    // device gets fewer pixels, never below SHARP, and if that doesn't make it faster the pixels come straight back.
+    if (raw < .5) { total += raw; seen++; }
+    if (seen >= 80 && !trip && !settled) {
+      var avg = total / seen; total = seen = 0;
+      if (tried) { if (avg > tried.avg * .85) { DPR = tried.dpr; settled = true; resize(); } tried = null; }
+      else if (avg > .045 && DPR > SHARP) { tried = { avg: avg, dpr: DPR }; DPR = Math.max(SHARP, DPR * .8); resize(); }
+    }
     requestAnimationFrame(frame);
   });
   window.SJ_AT = function () { return [s, at, !!trip]; };
