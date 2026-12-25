@@ -93,6 +93,7 @@ var SJSound = (function () {
     roll();
     if (on && ((ctx && ctx.state === 'running') || (tape && tape.on)) && !heard) { heard = true; begun.forEach(function (f) { f(); }); }
     var live = audible(); btn.setAttribute('aria-pressed', live || (on && !asked) ? 'true' : 'false');
+    btn.setAttribute('aria-busy', !live && on && ctx && ctx.state === 'running' ? 'true' : 'false'); btn.title = live ? 'Turn sound off' : 'Turn sound on';
     label.textContent = !on ? 'Sound off' : live || !asked ? 'Sound on' : ctx && ctx.state === 'running' ? 'Sound loading' : 'Tap for sound';  // never claims to be on while the browser is holding it back
   }
   function wake() {  // only works inside a real tap, click or key press

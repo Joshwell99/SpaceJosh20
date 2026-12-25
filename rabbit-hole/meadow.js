@@ -263,7 +263,7 @@ SJ.Meadow = function (small) {
     resize: function (w, h) { view.value.set(w, h);
       camera.aspect = w / h; this.wide = w / h > 1; camera.fov = this.wide ? 60 : 72; camera.updateProjectionMatrix();
       if (this.wide) { P0.set(0, 1.62, 5.7); L0.set(0, 1.42, 0); } else { P0.set(0, 1.9, 6.2); L0.set(0, 1.15, 0); }
-      canopy.resize(camera.aspect, camera.fov); camera.position.copy(P0); camera.lookAt(L0); camera.rotateX(SJ.UP); canopy.group.position.copy(P0); canopyQ.copy(camera.quaternion);
+      canopy.resize(camera.aspect, camera.fov); camera.position.copy(P0); camera.lookAt(L0); camera.updateMatrixWorld(); proj.set(0, -R * 1.09, 0).applyAxisAngle(new THREE.Vector3(1, 0, 0), -TILT).add(C).project(camera); this.foot = (.5 - proj.y * .5) * h; camera.rotateX(SJ.UP); canopy.group.position.copy(P0); canopyQ.copy(camera.quaternion);
     },
     everything: function () { canopy.group.visible = grass.visible = ground.visible = glass.visible = true; },
     /* t: 0 standing in the grass, 1 at the surface of the lens. up: 1 looking up through the trees, 0 looking ahead */

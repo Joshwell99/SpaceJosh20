@@ -102,8 +102,9 @@
   /* the title belongs to the night sky: as you look down it goes up out of view with the stars */
   var h1 = open.querySelector('h1'), perch = $('perch'), home = { y: 0, k: 1 };
   function placeTitle() {
-    h1.style.transform = 'none'; open.firstElementChild.style.transform = 'none'; var r = h1.getBoundingClientRect(); if (!r.width) return;
+    h1.style.transform = 'none'; open.firstElementChild.style.transform = 'none'; var r = h1.getBoundingClientRect();
     home.k = Math.max(1, Math.min(2.1, Math.min(innerWidth * (innerWidth < innerHeight ? .78 : .6), 900) / r.width, innerHeight * .42 / r.height)); home.y = innerHeight * .485 - (r.top + r.height / 2);
+    open.style.setProperty('--under', Math.min(meadow.foot + innerHeight * .03, innerHeight - $('fall').offsetHeight - 18).toFixed(1) + 'px');
   }
   var fly = SJ.Butterfly($('butterfly'), function () { var r = perch.getBoundingClientRect(); return [r.left + r.width * SEAT[0], r.top + r.height * SEAT[1], r.height * SEAT[2]]; }, reduce), SEAT = [.5, .17, .78];
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(placeTitle);
