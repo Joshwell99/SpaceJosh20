@@ -19,10 +19,15 @@ SJ.Canopy = function (U, small) {
   var leaf = new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: { uTime: U.uTime, uT: { value: leafTex } },
     vertexShader: 'attribute vec4 aP,aQ; attribute float aB; uniform float uTime; varying vec2 vU,vQ; varying float vB,vF; ' + sway + ' void main(){ vU=uv; vB=aB; float t=uTime*(1.1+aB*.8)+aB*40.; float a=aQ.x+sin(t)*.07; float r=aQ.y+sin(t*.7)*.16; vec2 p=vec2(position.x*.46,position.y); vec3 q=vec3(p.x*cos(r),p.y,p.x*sin(r)); q.yz=vec2(q.y*cos(aQ.z)-q.z*sin(aQ.z),q.y*sin(aQ.z)+q.z*cos(aQ.z)); q.xy=mat2(cos(a),sin(a),-sin(a),cos(a))*q.xy; vF=abs(cos(r)*cos(aQ.z)); vQ=aP.xy/-aP.z/.65; gl_Position=projectionMatrix*modelViewMatrix*vec4(sway(aP.xyz,uTime,aQ.w)+q*aP.w,1.); }',
     fragmentShader: 'varying vec2 vU,vQ; varying float vB,vF; uniform sampler2D uT;' + light + 'void main(){ vec4 t=texture2D(uT,vU); if(t.a<.5) discard; vec3 c=mix(vec3(.012,.035,.05),vec3(.03,.085,.075),vB)*(.5+t.r); gl_FragColor=vec4(lit(c,vQ,t.r*(.35+.65*vF)*(.5+.7*vB)),1.); }' });
+  // five glowing berries: where they should hang (x as a share of the screen's half width, y), colour, size
+  var BERRIES = [[-.52, .72, [1, .3, .78], 1], [.6, .5, [.62, .3, 1], .92], [-.66, -.5, [.66, .34, 1], 1], [.7, -.34, [1, .16, .2], 1.06], [.2, .8, [1, .42, .84], .9]];
+  var berry = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, depthTest: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, uniforms: { uTime: U.uTime },
+    vertexShader: 'attribute vec4 aP; attribute vec4 aC; uniform float uTime; varying vec2 vU; varying vec3 vC; varying float vB; ' + sway + ' void main(){ vU=uv*2.-1.; vC=aC.rgb; float t=uTime*.9+aP.x*7.+aP.y*3.; vB=.82+.18*sin(t); vec3 p=sway(aP.xyz,uTime,aC.w); float a=sin(uTime*.8+aP.x*5.)*.1; vec2 q=position.xy*aP.w; q.y-=aP.w*.13; q=mat2(cos(a),sin(a),-sin(a),cos(a))*q; gl_Position=projectionMatrix*modelViewMatrix*vec4(p+vec3(q,0.),1.); }',
+    fragmentShader: 'varying vec2 vU; varying vec3 vC; varying float vB; void main(){ vec2 q=vU/.125; float r=length(q); float core=smoothstep(1.,.72,r); float z=sqrt(max(0.,1.-r*r)); vec3 n=vec3(q,z); float l=.62+.38*max(0.,dot(n,normalize(vec3(-.4,.6,.7)))); vec3 c=vC*(l+.35*pow(z,2.))*vB+vec3(1.)*(pow(max(0.,dot(n,normalize(vec3(-.42,.55,.72)))),26.)*.3+.3*z*z*z*vB); float g=max(0.,1.-length(vU)); vec3 glow=vC*(pow(g,3.)*.6+pow(g,8.)*.9)*vB; float stem=smoothstep(.014,.005,abs(vU.x))*step(.1,vU.y)*step(vU.y,.26); gl_FragColor=vec4(mix(glow*(1.-.7*stem)+vec3(.05,.035,.06)*stem,c,core),max(core,stem)); }' });
   function build(aspect, tan) {
     while (group.children.length) { var o = group.children.pop(); o.geometry.dispose(); }
     var seed = 7; function R() { seed = (seed * 16807) % 2147483647; return seed / 2147483647; }
-    var pos = [], nor = [], fl = [], ix = [], lp = [], lq = [], lb = [], tall = aspect < 1;
+    var pos = [], nor = [], fl = [], ix = [], lp = [], lq = [], lb = [], tall = aspect < 1, twigs = [];
     function at(x, y, d) { return new THREE.Vector3(x * tan * d, y * tan * d, -d); }
     function clear(x, y) { var a = x / (aspect * (tall ? .93 : .62)), b = (y - .02) / (tall ? .36 : .5), c = x / Math.min(.45, aspect * .7), e = (y + .82) / .3; return a * a * a * a + b * b * b * b < 1 || c * c + e * e < 1; }  // room for the title and the arrow
     function tube(pts, r0, r1, f0, f1) {
@@ -44,6 +49,7 @@ SJ.Canopy = function (U, small) {
       if (root) tube([3, 2, 1, 0].map(function (q) { return at(root[0] + root[2] * q, root[1] + root[3] * q, root[4]); }), r * 1.5, r, 0, f0);
       spots.forEach(function (q, i) {
         if (lv < 2 && q[4] > (lv ? .15 : .12)) { var k = lv ? (R() < .5 ? 1 : 0) : (R() < .8 ? 1 : 2); while (k--) { var sd = (i + k) % 2 ? 1 : -1; grow(q[0], q[1], q[2], q[3] + sd * (.45 + R() * .6), len * (lv ? .5 : .5) * (.65 + R() * .5) * (1.15 - q[4] * .45), r * (lv ? .42 : .34) * (1.1 - q[4] * .5), lv + 1, q[5]); } }
+        if (lv && !clear(q[0], q[1] - .06)) twigs.push(q);
         if (lv) { if (lv === 2 ? R() < .62 : R() < .3) leaves(q[0], q[1], q[2], q[3] + (i % 2 ? 1 : -1) * (.35 + R() * .7), q[5]); }
       });
       if (lv) { var e = spots[spots.length - 1]; leaves(e[0], e[1], e[2], e[3], e[5]); }
@@ -55,7 +61,11 @@ SJ.Canopy = function (U, small) {
     var g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('aF', new THREE.Float32BufferAttribute(fl, 1)); g.setIndex(ix);
     var L = new THREE.InstancedBufferGeometry(); L.setIndex([0, 1, 2, 1, 3, 2]); L.setAttribute('position', new THREE.Float32BufferAttribute([-.5, 0, 0, .5, 0, 0, -.5, 1, 0, .5, 1, 0], 3)); L.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 1, 0, 0, 1, 1, 1], 2));
     L.setAttribute('aP', new THREE.InstancedBufferAttribute(new Float32Array(lp), 4)); L.setAttribute('aQ', new THREE.InstancedBufferAttribute(new Float32Array(lq), 4)); L.setAttribute('aB', new THREE.InstancedBufferAttribute(new Float32Array(lb), 1));
-    [new THREE.Mesh(g, wood), new THREE.Mesh(L, leaf)].forEach(function (m) { m.frustumCulled = false; group.add(m); }); group.leaves = lb.length;
+    var bp = [], bc = []; BERRIES.forEach(function (b) {  // each hangs from the real twig nearest to its spot
+      var best = null, bd = 9; twigs.forEach(function (q) { var d = Math.hypot((q[0] - b[0] * a) / Math.max(.6, a), q[1] - b[1]); if (d < bd && Math.abs(q[0]) < a * .84) { bd = d; best = q; } }); if (!best) return;
+      var p = at(best[0], best[1], best[2]).multiplyScalar(.93), s = best[2] * .93 * tan * (tall ? .22 : .32) * b[3]; bp.push(p.x, p.y, p.z, s); bc.push(b[2][0], b[2][1], b[2][2], best[5]); });
+    var B = new THREE.InstancedBufferGeometry(); B.setIndex([0, 1, 2, 1, 3, 2]); B.setAttribute('position', new THREE.Float32BufferAttribute([-.5, -.5, 0, .5, -.5, 0, -.5, .5, 0, .5, .5, 0], 3)); B.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 1, 0, 0, 1, 1, 1], 2)); B.setAttribute('aP', new THREE.InstancedBufferAttribute(new Float32Array(bp), 4)); B.setAttribute('aC', new THREE.InstancedBufferAttribute(new Float32Array(bc), 4));
+    [new THREE.Mesh(g, wood), new THREE.Mesh(L, leaf), new THREE.Mesh(B, berry)].forEach(function (m) { m.frustumCulled = false; group.add(m); }); group.leaves = lb.length;
   }
   return { group: group, resize: function (aspect, fov) { if (Math.abs(aspect / made - 1) < .12) return; made = aspect; build(aspect, Math.tan(fov * Math.PI / 360)); } };
 };
@@ -86,6 +96,8 @@ SJ.Butterfly = function (el, seat, reduce) {
       x.lineWidth = w * 1.7; wingShape(x, hind); x.stroke();
     }
     x.globalCompositeOperation = 'lighter'; vein(6, 'rgba(70,165,255,.15)', 38); vein(2.2, 'rgba(165,226,255,.3)', 12);
+    x.globalCompositeOperation = 'destination-out'; x.shadowBlur = 0; var z = x.createRadialGradient(0, 0, 0, 0, 0, 105); z.addColorStop(0, 'rgba(0,0,0,.93)'); z.addColorStop(.4, 'rgba(0,0,0,.72)'); z.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = z; x.fillRect(-14, -194, 260, 360);
+    var e = hind ? [0, -4, 70, -14, 150, 16] : [0, 6, 90, 14, 176, -28]; [[44, .3], [26, .4], [12, .5]].forEach(function (q) { x.lineWidth = q[0]; x.strokeStyle = 'rgba(0,0,0,' + q[1] + ')'; x.beginPath(); x.moveTo(e[0], e[1]); x.quadraticCurveTo(e[2], e[3], e[4], e[5]); x.stroke(); });
     return c;
   }
   var fore = paint(false), hind = paint(true);
@@ -97,7 +109,7 @@ SJ.Butterfly = function (el, seat, reduce) {
     var b = norm([Math.sin(tilt) * .92, Math.cos(tilt) * .92, .34]), n = norm([.34, -.2, .9]), r = norm(cross(b, n)), z = size / 400; n = cross(r, b);
     g.setTransform(k, 0, 0, k, 0, 0); g.clearRect(0, 0, S, S);
     g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1;
-    var G = g.createRadialGradient(S / 2, S / 2, 0, S / 2, S / 2, S / 2); [[0, .8], [.07, .5], [.16, .27], [.32, .12], [.58, .035], [1, 0]].forEach(function (p) { G.addColorStop(p[0], 'rgba(90,185,255,' + p[1] * bright + ')'); }); g.fillStyle = G; g.fillRect(0, 0, S, S);
+    var G = g.createRadialGradient(S / 2, S / 2, 0, S / 2, S / 2, S / 2); [[0, .34], [.07, .27], [.16, .19], [.32, .1], [.58, .035], [1, 0]].forEach(function (p) { G.addColorStop(p[0], 'rgba(90,185,255,' + p[1] * bright + ')'); }); g.fillStyle = G; g.fillRect(0, 0, S, S);
     g.globalCompositeOperation = 'lighter';
     function wings(open, alpha) {
       [[hind, .9], [fore, 1]].forEach(function (w) {
@@ -110,8 +122,8 @@ SJ.Butterfly = function (el, seat, reduce) {
     }
     wings(open, 1); if (ghost) { wings(open - ghost, .3); wings(open - ghost * 2, .14); }  // in flight each beat leaves a fading echo
     g.setTransform(k * z, 0, 0, k * z, k * S / 2, k * S / 2); g.rotate(tilt); g.lineCap = 'round'; g.globalAlpha = bright;
-    [[0, 40, 6, 42], [0, -8, 9, 21], [0, -33, 7, 8]].forEach(function (e) {  // the body is only a thread of light
-      [[2.6, '70,170,255', .3], [1, '215,245,255', .6]].forEach(function (q) { g.save(); g.translate(e[0], e[1]); g.scale(e[2] * q[0], e[3] * (q[0] > 1 ? 1.15 : 1)); var B = g.createRadialGradient(0, 0, 0, 0, 0, 1); B.addColorStop(0, 'rgba(' + q[1] + ',' + q[2] + ')'); B.addColorStop(.5, 'rgba(' + q[1] + ',' + q[2] * .6 + ')'); B.addColorStop(1, 'rgba(' + q[1] + ',0)'); g.fillStyle = B; g.fillRect(-1, -1, 2, 2); g.restore(); });
+    [[0, 42, 6, 46], [0, -8, 8, 24], [0, -33, 6.5, 9]].forEach(function (e) {  // the body is only a thread of light
+      [[3.4, '80,185,255', .75], [1, '225,248,255', 1], [.55, '255,255,255', .9]].forEach(function (q) { g.save(); g.translate(e[0], e[1]); g.scale(e[2] * q[0], e[3] * (q[0] > 1 ? 1.15 : 1)); var B = g.createRadialGradient(0, 0, 0, 0, 0, 1); B.addColorStop(0, 'rgba(' + q[1] + ',' + q[2] + ')'); B.addColorStop(.5, 'rgba(' + q[1] + ',' + q[2] * .6 + ')'); B.addColorStop(1, 'rgba(' + q[1] + ',0)'); g.fillStyle = B; g.fillRect(-1, -1, 2, 2); g.restore(); });
     });
     g.strokeStyle = 'rgba(170,230,255,.5)'; g.fillStyle = '#e8fbff'; g.lineWidth = 4; [-1, 1].forEach(function (d) { g.beginPath(); g.moveTo(d * 2, -36); g.quadraticCurveTo(d * 9, -74, d * 36, -98); g.stroke(); g.beginPath(); g.arc(d * 36, -98, 5, 0, 7); g.fill(); });
   }
