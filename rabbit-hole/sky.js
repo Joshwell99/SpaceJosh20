@@ -62,7 +62,7 @@ SJ.Canopy = function (U, small) {
 
 /* The butterfly: two clear, glowing wings hinged on a body and turned in real 3D, drawn on its own small canvas. */
 SJ.Butterfly = function (el, seat, reduce) {
-  var S = 150, k = Math.min(devicePixelRatio || 1, 3), P = .5, g; el.width = el.height = S * k; g = el.getContext('2d');
+  var S = 260, k = Math.min(devicePixelRatio || 1, 3), P = .9, g; el.width = el.height = S * k; g = el.getContext('2d');
   // a glasswing: long clear wings, so nearly all you see is the light in the veins and along the edges
   function wingShape(c, hind) {
     c.beginPath();
@@ -79,13 +79,13 @@ SJ.Butterfly = function (el, seat, reduce) {
     x.save(); wingShape(x, hind); x.clip();
     var f = x.createRadialGradient(10, 0, 6, 40, -20, hind ? 150 : 230); f.addColorStop(0, 'rgba(215,246,255,.75)'); f.addColorStop(.35, 'rgba(130,210,255,.42)'); f.addColorStop(.75, 'rgba(135,190,255,.34)'); f.addColorStop(1, 'rgba(170,230,255,.5)'); x.fillStyle = f; x.fillRect(-14, -194, 260, 360);
     [[hind ? 92 : 150, hind ? 30 : -96, 60, '150,120,255'], [hind ? 60 : 92, hind ? 70 : -46, 46, '90,255,225']].forEach(function (b) { var r = x.createRadialGradient(b[0], b[1], 0, b[0], b[1], b[2]); r.addColorStop(0, 'rgba(' + b[3] + ',.3)'); r.addColorStop(1, 'rgba(' + b[3] + ',0)'); x.fillStyle = r; x.fillRect(-14, -194, 260, 360); });
-    x.shadowColor = 'rgba(110,205,255,1)'; x.shadowBlur = 26; x.strokeStyle = 'rgba(120,205,255,.5)'; x.lineWidth = 9; wingShape(x, hind); x.stroke(); x.stroke(); x.restore();
+    x.shadowColor = 'rgba(110,205,255,1)'; x.shadowBlur = 42; x.strokeStyle = 'rgba(120,205,255,.5)'; x.lineWidth = 9; wingShape(x, hind); x.stroke(); x.stroke(); x.restore();
     function vein(w, col, blur) {
       x.strokeStyle = col; x.shadowColor = 'rgba(80,185,255,1)'; x.shadowBlur = blur;
       VEINS[hind ? 1 : 0].forEach(function (v) { x.lineWidth = w; x.beginPath(); x.moveTo(v[0], v[1]); x.quadraticCurveTo(v[2], v[3], v[4], v[5]); x.stroke(); });
       x.lineWidth = w * 1.7; wingShape(x, hind); x.stroke();
     }
-    x.globalCompositeOperation = 'lighter'; vein(8, 'rgba(70,165,255,.16)', 22); vein(4, 'rgba(150,222,255,.3)', 8);
+    x.globalCompositeOperation = 'lighter'; vein(6, 'rgba(70,165,255,.15)', 38); vein(2.2, 'rgba(165,226,255,.3)', 12);
     return c;
   }
   var fore = paint(false), hind = paint(true);
