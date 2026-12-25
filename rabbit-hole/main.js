@@ -1,5 +1,5 @@
 /* One swipe, one stage. A swipe only says "next" or "back"; how hard it was never matters.
-   Position s: 0 meadow, 1 passing through the lens, 2 Josh, 3 to 8 portals, 9 inside the last portal. The page rests at every whole number except 1. */
+   Position s: -1 the night sky above, 0 meadow, 1 passing through the lens, 2 Josh, 3 to 8 portals, 9 inside the last portal. The page rests at every whole number except 1. */
 (function () {
   var $ = function (id) { return document.getElementById(id); }, P = SJ.PORTALS, STOPS = P.length + 4, CONNECT = STOPS - 1;
   var reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -23,7 +23,7 @@
   var open = $('open'), hero = $('hero'), connect = $('connect'), nav = $('nav'), more = $('more');
 
   /* moving between stages */
-  var s = 0, at = 0, trip = null, queued = 0;
+  var s = -1, at = -1, trip = null, queued = 0;
   function glide(t, up, down) { var v = 1 / (1 - up / 2 - down / 2); return t < up ? v * t * t / (2 * up) : t > 1 - down ? 1 - v * (1 - t) * (1 - t) / (2 * down) : v * (t - up / 2); }  // ease in, steady, ease out
   // the drop: over the grass and through the glass, then a long fall. The pace changes gradually, never in a step.
   var DROP = 9.4, dropS = (function () {
@@ -32,22 +32,24 @@
     return function (t) { var x = t * N, k = Math.min(N - 1, Math.floor(x)); return (out[k] + (out[k + 1] - out[k]) * (x - k)) / sum; };
   })();
   function goTo(n) {
-    n = Math.max(0, Math.min(CONNECT, n)); if (n === 1) n = 2; if (n === at && !trip) return;
+    n = Math.max(-1, Math.min(CONNECT, n)); if (n === 1) n = 2; if (n === at && !trip) return;
     var from = s, d = Math.abs(n - from), kind = 'hop', T = 1.9 + .3 * Math.max(0, d - 1);
-    if (Math.min(from, n) < 1.5) { kind = 'fall'; T = n > from ? 6.4 + .35 * Math.max(0, n - 2) : 4.4 + .3 * Math.max(0, from - 2); if (from < .01 && n === 2) { kind = 'drop'; T = DROP; } }
+    if (Math.max(from, n) < .01) { kind = 'tilt'; T = 2.8; }
+    else if (Math.min(from, n) < 1.5) { kind = 'fall'; T = n > from ? 6.4 + .35 * Math.max(0, n - 2) : 4.4 + .3 * Math.max(0, from - 2); if (Math.abs(from) < .01 && n === 2) { kind = 'drop'; T = DROP; } }
     else if (n === CONNECT && d <= 1.01) { kind = 'letter'; T = 3.6; }
     at = n; if (reduce) { s = n; trip = null; return; }
     trip = { from: from, to: n, t: 0, T: Math.min(T, 12), kind: kind };
   }
   function travel(dt) {
     if (!trip) return; trip.t = Math.min(1, trip.t + dt / trip.T);
-    var e = trip.kind === 'drop' ? dropS(trip.t) : trip.kind === 'fall' ? glide(trip.t, .3, .12) : trip.kind === 'letter' ? glide(trip.t, .12, .2) : glide(trip.t, .16, .5);
+    var e = trip.kind === 'drop' ? dropS(trip.t) : trip.kind === 'fall' ? glide(trip.t, .3, .12) : trip.kind === 'letter' ? glide(trip.t, .12, .2) : trip.kind === 'tilt' ? glide(trip.t, .34, .5) : glide(trip.t, .16, .5);
     s = trip.from + (trip.to - trip.from) * e; if (trip.t >= 1) { s = trip.to; trip = null; }
     if (queued && !busy()) { var q = queued; queued = 0; nudge(q); }
   }
-  function busy() { return trip && trip.t < (trip.kind === 'hop' ? .8 : .93); }
+  function above() { return at === -1; }
+  function busy() { return trip && trip.t < (trip.kind === 'hop' || trip.kind === 'tilt' ? .8 : .93); }
   // a second, separate swipe while the first is still arriving is remembered, so it never feels ignored
-  function nudge(dir) { if (busy()) { if (trip.kind === 'hop' && trip.t > .3) queued = dir; return; } goTo(at === 0 && dir > 0 ? 2 : at === 2 && dir < 0 ? 0 : at + dir); }
+  function nudge(dir) { if (busy()) { if (trip.kind === 'hop' && trip.t > .3) queued = dir; return; } goTo(at === -1 ? 0 : at === 0 && dir > 0 ? 2 : at === 2 && dir < 0 ? 0 : at + dir); }
   // on a small screen the contact card can be taller than the page: let it scroll before moving on
   function cardScrolls(el, dir) { var c = el && el.closest && el.closest('.connect'); return c && c.scrollHeight > c.clientHeight + 4 && (dir > 0 ? c.scrollTop + c.clientHeight < c.scrollHeight - 4 : c.scrollTop > 4); }
 
@@ -75,11 +77,12 @@
     var k = e.key, onButton = /^(A|BUTTON)$/.test((document.activeElement || {}).tagName); if (e.metaKey || e.ctrlKey || e.altKey) return;
     if (k === 'ArrowDown' || k === 'PageDown' || k === 'ArrowRight' || (k === ' ' && !e.shiftKey && !onButton)) { e.preventDefault(); if (!e.repeat) nudge(1); }
     else if (k === 'ArrowUp' || k === 'PageUp' || k === 'ArrowLeft' || (k === ' ' && e.shiftKey && !onButton)) { e.preventDefault(); if (!e.repeat) nudge(-1); }
-    else if (k === 'Home') goTo(0); else if (k === 'End') goTo(CONNECT);
+    else if (k === 'Home') goTo(-1); else if (k === 'End') goTo(CONNECT);
   });
   document.addEventListener('click', function (e) { var a = e.target.closest && e.target.closest('[data-go]'); if (a) { e.preventDefault(); goTo(+a.dataset.go); } });
   $('fall').addEventListener('click', function () { SJSound.on(); goTo(2); });
   more.addEventListener('click', function () { nudge(1); });
+  $('down').addEventListener('click', function () { goTo(0); });
   $('again').addEventListener('click', function () { goTo(0); });
   $('copy').addEventListener('click', function () { var b = $('copy'), done = function (t) { b.textContent = t; setTimeout(function () { b.textContent = 'Copy'; }, 1600); }; try { navigator.clipboard.writeText('josh.bardwell99@gmail.com').then(function () { done('Copied!'); }, function () { done('Select it'); }); } catch (x) { done('Select it'); } });
 
@@ -94,8 +97,17 @@
   var gl2 = renderer.capabilities.isWebGL2, plain = gl2 ? new THREE.WebGLMultisampleRenderTarget(4, 4) : new THREE.WebGLRenderTarget(4, 4), opened = 0; LU.uPlain.value = plain.texture;
   function resize() {
     var w = innerWidth, h = innerHeight; renderer.setPixelRatio(DPR); renderer.setSize(w, h, false); hole.PR.value = DPR; meadow.fly.material.uniforms.uPR.value = DPR;
-    var b = renderer.getDrawingBufferSize(new THREE.Vector2()); rt.setSize(Math.round(b.x * LENS), Math.round(b.y * LENS)); plain.setSize(Math.round(b.x * LENS), Math.round(b.y * LENS)); LU.uRes.value.copy(b); meadow.resize(w, h); hole.resize(w, h);
+    var b = renderer.getDrawingBufferSize(new THREE.Vector2()); rt.setSize(Math.round(b.x * LENS), Math.round(b.y * LENS)); plain.setSize(Math.round(b.x * LENS), Math.round(b.y * LENS)); LU.uRes.value.copy(b); meadow.resize(w, h); hole.resize(w, h); placeTitle();
   }
+  /* one title: in the sky it is large and in the middle of the screen; as you look down it settles into its place above the sunset */
+  var h1 = open.querySelector('h1'), aitch = $('h'), home = { y: 0, k: 1 };
+  function placeTitle() {
+    h1.style.transform = 'none'; open.firstElementChild.style.transform = 'none'; var r = h1.getBoundingClientRect(); if (!r.width) return;
+    home.k = Math.max(1, Math.min(2.1, Math.min(innerWidth * (innerWidth < innerHeight ? .78 : .6), 900) / r.width, innerHeight * .42 / r.height)); home.y = innerHeight * .485 - (r.top + r.height / 2); seats();
+  }
+  var fly = SJ.Butterfly($('butterfly'), function () { var r = aitch.getBoundingClientRect(); return [r.left + r.width * SEAT[0], r.top + r.height * SEAT[1], r.height * SEAT[2]]; }, reduce), SEAT = [.34, .06, .92];
+  function seats() { SEAT = h1.children[1].offsetTop > h1.children[0].offsetTop + 9 ? [.82, .28, .82] : [.34, .06, .92]; }  // on two lines it sits on the shoulder of the h, clear of the word above
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(placeTitle);
   addEventListener('resize', resize); resize();
 
   var nap = SJ.Nap($('nap'), reduce);
@@ -106,26 +118,29 @@
     var k = -1, sp = -1; if (s > 1.2 && s < CONNECT - .5) { ray.setFromCamera(ndc, hole.camera); var h = ray.intersectObjects(hole.hits).filter(function (x) { return x.object.parent.visible && x.distance < 42; })[0]; if (h) { if (h.object.userData.spider !== undefined) sp = h.object.userData.spider; else k = h.object.userData.index; } }
     hovered = k; overSpider = sp; canvas.classList.toggle('pointer', k >= 0 || sp >= 0);
   }
-  canvas.addEventListener('click', function () { pick(s); if (overSpider >= 0) { hole.spiders[overSpider].goal = 9; return; } if (hovered < 0) return; if (hovered === P.length - 1) goTo(CONNECT); else $('go-' + hovered).click(); });
+  canvas.addEventListener('click', function () { pick(s); if (overSpider >= 0) { hole.spiders[overSpider].goal = 9; return; } if (at === -1) { goTo(0); return; } if (hovered < 0) return; if (hovered === P.length - 1) goTo(CONNECT); else $('go-' + hovered).click(); });
   if (location.hash === '#connect') s = at = CONNECT;
 
   var shown = -9, time = 0;
   function clamp(x) { return Math.min(1, Math.max(0, x)); }
   function draw(dt) {
-    var under = s >= 1, covered = false;
+    var under = s >= 1, covered = false, up = clamp(-s), low = Math.max(0, s);
     var pos = hole.update(Math.max(0, s - 1), time, dt, par.x, par.y, hovered) + 1;
-    if (!under) { hole.camera.position.z = 16 - 14 * s * s * s;  // already falling when you reach the glass, so there is no change of speed
-      hole.camera.updateMatrixWorld(); covered = meadow.update(s, time, par.x, par.y); }
+    if (!under) { hole.camera.position.z = 16 - 14 * low * low * low;  // already falling when you reach the glass, so there is no change of speed
+      hole.camera.updateMatrixWorld(); covered = meadow.update(low, time, par.x, par.y, up); }
     if (under || covered) { renderer.setRenderTarget(null); renderer.render(hole.scene, hole.camera); }
     else {
       var op = Math.max(opened, clamp(s / .16)); op = op * op * (3 - 2 * op); meadow.open.value = op;
       meadow.pull.value = reduce ? 0 : clamp((op - .5) * 2) * (.78 + .22 * Math.sin(time * .9)) * (1 - clamp(s * 3));
-      if (op > 0) { hole.PR.value = DPR * LENS; renderer.setRenderTarget(rt); renderer.render(hole.scene, hole.camera); hole.PR.value = DPR; }
-      if (op < 1) { var fp = meadow.fly.material.uniforms.uPR; meadow.glass.visible = false; fp.value = DPR * LENS; renderer.setRenderTarget(plain); renderer.render(meadow.scene, meadow.camera); fp.value = DPR; meadow.glass.visible = true; }
+      if (up > .55) { /* the glass is out of sight */ } else { if (op > 0) { hole.PR.value = DPR * LENS; renderer.setRenderTarget(rt); renderer.render(hole.scene, hole.camera); hole.PR.value = DPR; }
+      if (op < 1) { var fp = meadow.fly.material.uniforms.uPR; meadow.glass.visible = false; fp.value = DPR * LENS; renderer.setRenderTarget(plain); renderer.render(meadow.scene, meadow.camera); fp.value = DPR; meadow.glass.visible = true; } }
       renderer.setRenderTarget(null); renderer.render(meadow.scene, meadow.camera); }
 
-    var o = 1 - clamp(s / .3); open.style.opacity = o; open.style.visibility = o > .01 ? 'visible' : 'hidden'; open.firstElementChild.style.transform = 'translateY(' + (-s * 160) + 'px)';
-    $('leak').style.opacity = .75 + .25 * (1 - clamp((s - .6) / .5));
+    var o = 1 - clamp(s / .3); open.style.opacity = o; open.style.visibility = o > .01 ? 'visible' : 'hidden'; open.firstElementChild.style.transform = 'translateY(' + (-low * 160) + 'px)';
+    h1.style.transform = up ? 'translateY(' + (home.y * up).toFixed(2) + 'px) scale(' + (1 + (home.k - 1) * up).toFixed(4) + ')' : '';
+    var f = clamp(1 - up * 3.2); $('fall').style.opacity = f; $('fall').style.visibility = f > .01 ? '' : 'hidden'; $('down').classList.toggle('on', above() && up > .97);
+    $('sound').classList.toggle('wait', up > .3 && !SJSound.playing()); fly.tick(dt, above() && up > .45, s);
+    $('leak').style.opacity = (.75 + .25 * (1 - clamp((s - .6) / .5))) * (1 - .85 * up);
     SJSound.depth(clamp((s - .15) / 1.0));
     var at = Math.round(pos), now = s < 1.2 ? (s < .3 ? 0 : -1) : Math.abs(pos - at) < .2 ? at : -1;
     if (s >= 1.2 && s < 2) now = s > 1.8 ? 2 : -1;
@@ -150,7 +165,7 @@
   var tiny = new THREE.WebGLRenderTarget(16, 16);
   function warm() {
     var seen = []; hole.scene.traverse(function (o) { seen.push([o, o.visible, o.frustumCulled]); if (!(o.material && o.material.visible === false)) o.visible = true; o.frustumCulled = false; });
-    renderer.setRenderTarget(tiny); renderer.render(hole.scene, hole.camera); renderer.render(meadow.scene, meadow.camera); renderer.setRenderTarget(null);
+    renderer.setRenderTarget(tiny); renderer.render(hole.scene, hole.camera); meadow.everything(); renderer.render(meadow.scene, meadow.camera); renderer.setRenderTarget(null);
     seen.forEach(function (x) { x[0].visible = x[1]; x[0].frustumCulled = x[2]; });
   }
   draw(0); warm(); THREE.DefaultLoadingManager.onLoad = function () { warm(); setTimeout(nap.warm, 400); };
@@ -192,7 +207,7 @@
   function finish() { if (spell === -2) return; spell = -2; opened = 1; worded = true; }  // everything in its final state
   function magic(dt) {  // everything runs on the same clock as the scene, so it stays in step on any device
     if (reduce || s > .3) finish();
-    if (spell === -1 && time > .6) { spell = 0; acts.push(shootingStar(function () { if (spell === 0) spell = .0001; })); }
+    if (spell === -1 && at === 0 && s > -.012) { spell = 0; acts.push(shootingStar(function () { if (spell === 0) spell = .0001; })); }
     if (spell > 0) { spell += dt * 2;  // the energy's own clock runs at double speed
       opened = openAt(spell); if (!worded && spell > meadow.RUNS + .9) { worded = true; acts.push(lightWords()); } if (spell > meadow.RUNS + 4) finish(); }
     meadow.magic.value = spell > 0 ? spell : -1; meadow.magicFade.value = 1 - clamp(s * 9);
