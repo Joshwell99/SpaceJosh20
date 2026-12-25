@@ -100,13 +100,12 @@
     var b = renderer.getDrawingBufferSize(new THREE.Vector2()); rt.setSize(Math.round(b.x * LENS), Math.round(b.y * LENS)); plain.setSize(Math.round(b.x * LENS), Math.round(b.y * LENS)); LU.uRes.value.copy(b); meadow.resize(w, h); hole.resize(w, h); placeTitle();
   }
   /* one title: in the sky it is large and in the middle of the screen; as you look down it settles into its place above the sunset */
-  var h1 = open.querySelector('h1'), aitch = $('h'), home = { y: 0, k: 1 };
+  var h1 = open.querySelector('h1'), perch = $('perch'), home = { y: 0, k: 1 };
   function placeTitle() {
     h1.style.transform = 'none'; open.firstElementChild.style.transform = 'none'; var r = h1.getBoundingClientRect(); if (!r.width) return;
-    home.k = Math.max(1, Math.min(2.1, Math.min(innerWidth * (innerWidth < innerHeight ? .78 : .6), 900) / r.width, innerHeight * .42 / r.height)); home.y = innerHeight * .485 - (r.top + r.height / 2); seats();
+    home.k = Math.max(1, Math.min(2.1, Math.min(innerWidth * (innerWidth < innerHeight ? .78 : .6), 900) / r.width, innerHeight * .42 / r.height)); home.y = innerHeight * .485 - (r.top + r.height / 2);
   }
-  var fly = SJ.Butterfly($('butterfly'), function () { var r = aitch.getBoundingClientRect(); return [r.left + r.width * SEAT[0], r.top + r.height * SEAT[1], r.height * SEAT[2]]; }, reduce), SEAT = [.34, .06, .92];
-  function seats() { SEAT = h1.children[1].offsetTop > h1.children[0].offsetTop + 9 ? [.82, .28, .82] : [.34, .06, .92]; }  // on two lines it sits on the shoulder of the h, clear of the word above
+  var fly = SJ.Butterfly($('butterfly'), function () { var r = perch.getBoundingClientRect(); return [r.left + r.width * SEAT[0], r.top + r.height * SEAT[1], r.height * SEAT[2]]; }, reduce), SEAT = [.56, .06, 1.3];
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(placeTitle);
   addEventListener('resize', resize); resize();
 

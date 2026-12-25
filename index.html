@@ -77,10 +77,12 @@ a { color: var(--aura); text-underline-offset: 4px; }
 
 /* the night sky: butterfly and the way down */
 .fly { position: fixed; z-index: 5; left: 0; top: 0; width: 300px; height: 300px; pointer-events: none; visibility: hidden; }
-.down { position: fixed; z-index: 5; left: 50%; bottom: max(26px, 4.5vh); transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 10px 26px; border: 0; background: none; color: var(--lime); font: 400 1.55rem/1 var(--hand); text-shadow: 2px 2px 0 #0a0612; white-space: nowrap; cursor: pointer; opacity: 0; visibility: hidden; transition: opacity .3s, visibility .3s; }
-.down.on { opacity: 1; visibility: visible; transition: opacity .8s .5s, visibility .8s .5s; }
-.down path { opacity: .2; animation: lead 1.8s ease-in-out infinite; } .down path:nth-child(2) { animation-delay: .22s; } .down path:nth-child(3) { animation-delay: .44s; }
-@keyframes lead { 0%, 100% { opacity: .2; transform: translateY(-3px) } 35% { opacity: 1; transform: translateY(3px) } 70% { opacity: .2 } }
+.down { position: fixed; z-index: 5; left: 50%; bottom: max(22px, 4vh); transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 12px 28px; border: 0; background: none; color: var(--ink); font: 500 .95rem/1 var(--body); letter-spacing: .04em; text-shadow: 0 0 12px rgba(10,5,30,.9); white-space: nowrap; cursor: pointer; opacity: 0; visibility: hidden; transition: opacity .3s, visibility .3s; }
+.down.on { opacity: .9; visibility: visible; transition: opacity 1s .6s, visibility 1s .6s; }
+/* a hairline with one small light falling down it */
+.down i { position: relative; width: 1px; height: 54px; background: linear-gradient(rgba(251,247,236,0), rgba(251,247,236,.5)); }
+.down i::after { content: ""; position: absolute; left: -2px; top: 0; width: 5px; height: 5px; border-radius: 50%; background: #e8fbff; box-shadow: 0 0 10px 3px rgba(110,205,255,.75); animation: fallen 2.2s cubic-bezier(.5,0,.4,1) infinite; }
+@keyframes fallen { 0% { transform: translateY(0); opacity: 0 } 20% { opacity: 1 } 75% { opacity: 1 } 100% { transform: translateY(52px); opacity: 0 } }
 .down .touch { display: none; } @media (hover: none), (pointer: coarse) { .down .touch { display: inline; } .down .wheel { display: none; } }
 .sound { transition: opacity .4s, visibility .4s; } .sound.wait { opacity: 0; visibility: hidden; }
 
@@ -168,7 +170,7 @@ a { color: var(--aura); text-underline-offset: 4px; }
 
 <header class="open" id="open">
   <div>
-    <h1><span>Space</span> <span>Jos<span class="h" id="h">h</span> 20</span></h1>
+    <h1><span>Spac<span id="perch">e</span></span> <span>Josh 20</span></h1>
   </div>
   <div>
     <button class="fall" id="fall" type="button">Fall down the cosmic rabbit hole<span class="dots">...</span></button>
@@ -176,7 +178,7 @@ a { color: var(--aura); text-underline-offset: 4px; }
 </header>
 
 <canvas class="fly" id="butterfly" aria-hidden="true"></canvas>
-<button class="down" id="down" type="button"><span class="touch">swipe down</span><span class="wheel">scroll down</span><svg viewBox="0 0 40 62" width="40" height="62" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l14 13L34 6"/><path d="M6 25l14 13 14-13"/><path d="M6 44l14 13 14-13"/></svg></button>
+<button class="down" id="down" type="button"><span class="touch">swipe down</span><span class="wheel">scroll down</span><i aria-hidden="true"></i></button>
 
 <section class="hero" id="hero">
   <p class="kicker hard">Hello, I'm Josh</p>
@@ -210,11 +212,11 @@ a { color: var(--aura); text-underline-offset: 4px; }
 <div class="nogl" id="nogl"><p>Your browser can't draw the rabbit hole.<br>The <a href="https://joshwell99.github.io/SpaceJosh20/flat.html">flat version</a> has all the links.</p></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-<script src="sound.js?v=14"></script>
-<script src="meadow.js?v=14"></script>
-<script src="sky.js?v=14"></script>
-<script src="gunther.js?v=14"></script>
-<script src="hole.js?v=14"></script>
-<script src="main.js?v=14"></script>
+<script src="sound.js?v=15"></script>
+<script src="meadow.js?v=15"></script>
+<script src="sky.js?v=15"></script>
+<script src="gunther.js?v=15"></script>
+<script src="hole.js?v=15"></script>
+<script src="main.js?v=15"></script>
 </body>
 </html>
