@@ -3,7 +3,7 @@
 var SJSound = (function () {
   var btn = document.getElementById('sound'), label = btn.querySelector('span');
   var phone = Math.min(innerWidth, innerHeight) < 600, LOW = phone ? 2800 : 600;  // phone speakers can't play deep sound, so the homepage mix is brighter and louder there
-  var heard = false, begun = [];
+  var heard = false, asked = false, begun = [];
   var ctx, master, lowpass, synthGain, meadowGain, on = true, depth = 0, loading = false;
   // Sound is on by default. Both tracks are fetched and decoded as the page loads, so the first real tap starts them at once.
   var tracks = {};
@@ -58,8 +58,8 @@ var SJSound = (function () {
   }
   function paint() {
     if (on && ctx && ctx.state === 'running' && !heard) { heard = true; begun.forEach(function (f) { f(); }); }
-    btn.setAttribute('aria-pressed', on ? 'true' : 'false');
-    label.textContent = !on ? 'Sound off' : !heard || ctx.state === 'running' ? 'Sound on' : 'Tap for sound';
+    var live = !!(on && ctx && ctx.state === 'running'); btn.setAttribute('aria-pressed', live || (on && !asked) ? 'true' : 'false');
+    label.textContent = !on ? 'Sound off' : live || !asked ? 'Sound on' : 'Tap for sound';  // never claims to be on while the browser is holding it back
   }
   function wake() {  // only works inside a real tap, click or key press
     if (!on || (ctx && ctx.state === 'running')) return;
@@ -75,10 +75,9 @@ var SJSound = (function () {
   }
   // if nothing is playing yet, the button starts the sound; it only turns it off once it can really be heard
   btn.addEventListener('click', function () { if (on && !(ctx && ctx.state === 'running')) wake(); else set(!on); });
-  // a tap or key starts it (phones don't accept a swipe); after that any touch brings it back, for example after a call
+  // every kind of press, tap, touch or key tries to start it; each browser accepts different ones
   function elsewhere(ev) { return !(ev.target && btn.contains(ev.target)); }
-  ['click', 'keydown'].forEach(function (e) { addEventListener(e, function (ev) { if (elsewhere(ev)) wake(); }, { passive: true, capture: true }); });
-  addEventListener('touchend', function (ev) { if (heard && elsewhere(ev)) wake(); }, { passive: true, capture: true });
+  ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown'].forEach(function (e) { addEventListener(e, function (ev) { if (elsewhere(ev)) wake(); }, { passive: true, capture: true }); });
   document.addEventListener('visibilitychange', function () {
     if (!ctx) return;
     if (document.hidden) { ctx.suspend(); if (quiet) quiet.pause(); } else if (on) { asMusic(); ctx.resume().then(paint, paint); }
@@ -101,7 +100,8 @@ var SJSound = (function () {
   function star() { if (on && ctx && ctx.state === 'running') whoosh(ctx, ctx.destination, ctx.currentTime + .01); }
   track('synth.mp3').catch(function () {}); track('meadow.mp3').catch(function () {});
   // tells the page whether this browser lets sound start by itself
-  function tryAlone(done) {
+  function tryAlone(told) {
+    function done(v) { asked = true; paint(); told(v); }
     if (!(window.AudioContext || window.webkitAudioContext)) return done(true); if (IOS) return done(false);
     wake(); var n = 0; (function look() { if (heard) done(true); else if (++n > 10) done(false); else setTimeout(look, 60); })();
   }
