@@ -40,9 +40,11 @@ SJ.Hole = function (small, DPR, reduce) {
   var SKY = { value: SKIES[0].map(function (c) { return c.clone(); }) };
   var DUSK = 'uniform vec3 uSky[5]; vec3 dusk(vec3 d){ float t=acos(clamp(-d.z,-1.,1.)); t*=1.+.22*d.y; vec3 c=mix(uSky[0],uSky[1],smoothstep(0.,.15,t)); c=mix(c,uSky[2],smoothstep(.1,.34,t)); c=mix(c,uSky[3],smoothstep(.27,.6,t)); c=mix(c,uSky[4],smoothstep(.52,.95,t)); return mix(c,uSky[4]*.55,smoothstep(.95,1.5,t)); }\n';
   /* shared light: soft ambient, a lamp on the camera, and the colour of the nearest portal */
-  var LIT = DUSK + 'uniform vec3 uLP,uLC; vec3 lit(vec3 alb, vec3 n, vec3 w){ vec3 v=cameraPosition-w; float d=length(v); v/=d; vec3 l=uLP-w; float ld=length(l); l/=ld;' +
+  // the mouth of the hole is a glowworm cave: blue and violet light that thins out as you fall, until the sunset below takes over
+  var WORM = 'float wormZone(float z){ return smoothstep(-50.,-2.,z); } vec3 wormHue(vec3 w){ return mix(vec3(.17,.56,1.),vec3(.47,.27,1.),smoothstep(-.55,.55,sin(atan(w.y,w.x)*2.+w.z*.16)+.35*sin(w.z*.41))); }\n';
+  var LIT = DUSK + WORM + 'uniform vec3 uLP,uLC; vec3 lit(vec3 alb, vec3 n, vec3 w){ vec3 v=cameraPosition-w; float d=length(v); v/=d; vec3 l=uLP-w; float ld=length(l); l/=ld;' +
     ' vec3 c=alb*mix(vec3(.26),uSky[2],.45)*.75; c+=alb*vec3(1.,.8,.62)*(max(dot(n,normalize(v+vec3(0.,.5,0.))),0.)*.62+.1)*(9./(9.+d*d*.07)); c+=alb*uLC*(max(dot(n,l),0.)*.7+.2)*(150./(150.+ld*ld))*.95;' +
-    ' float back=pow(max(v.z,0.),2.); c+=mix(uSky[1],uSky[2],.35)*pow(1.-abs(dot(n,v)),2.6)*(.2+.3*back); return c; }\n' +
+    ' float back=pow(max(v.z,0.),2.); c+=mix(uSky[1],uSky[2],.35)*pow(1.-abs(dot(n,v)),2.6)*(.2+.3*back); float gz=wormZone(w.z); if(gz>0.){ vec3 h=wormHue(w); c=mix(c,dot(c,vec3(.36,.44,.2))*h*2.5+alb*h*.55,gz*.86); } return c; }\n' +
     'vec3 hz(vec3 c, vec3 w){ vec3 v=w-cameraPosition; float d=length(v); return mix(c, dusk(v/d)*.55, smoothstep(12.,54.,d)*.8); }\n';
   var FADE = 'float fade(vec3 w){ float d=length(cameraPosition-w); return smoothstep(58.,24.,d)*smoothstep(.4,2.2,d); }\n';
   var litU = function (x) { var u = { uTime: T, uLP: LP, uLC: LC, uSq: SQ, uSky: SKY }; for (var k in x) u[k] = x[k]; return u; };
@@ -103,11 +105,33 @@ SJ.Hole = function (small, DPR, reduce) {
       ' vec3 alb=mix(vec3(.17,.06,.12),vec3(.5,.24,.2),n)*(.55+m*.85); alb=mix(alb,vec3(.42,.29,.17),roots*.55);',
       ' vec3 c=lit(alb,nn,vW)*1.15; float d=length(cameraPosition-vW); c=mix(c,vec3(.2,.06,.14),smoothstep(12.,56.,d)*.8);',
       ' float p=texture2D(uTex,vec2(vU.x*2.,vU.y*5.8)).r; float wake=smoothstep(46.,9.,d); float zz=vW.z*.07;',
-      ' vec3 gc=mix(vec3(.49,1.,.7),mix(vec3(1.,.75,.38),vec3(1.,.5,.45),.5+.5*sin(zz*1.7+2.)),.5+.5*sin(zz+vU.x*6.283));',
+      ' float gz=wormZone(vW.z); vec3 gc=mix(vec3(.49,1.,.7),mix(vec3(1.,.75,.38),vec3(1.,.5,.45),.5+.5*sin(zz*1.7+2.)),.5+.5*sin(zz+vU.x*6.283)); gc=mix(gc,mix(vec3(.45,.85,1.),vec3(.8,.6,1.),.5+.5*sin(zz*3.+vU.x*12.566)),gz);',
+      ' float pool=smoothstep(.5,.72,fbm(q*.42+31.)); c+=wormHue(vW)*pool*gz*(.16+.3*m)*(.85+.15*sin(uTime*.7+q.z));',
       ' c+=gc*p*wake*(.62+.38*sin(uTime*1.2+vW.z*.35))*(.55+m)*1.1;',
       ' float a=smoothstep(' + (THROAT + 1).toFixed(1) + ',' + (THROAT + 15).toFixed(1) + ',vW.z+(n-.5)*30.); gl_FragColor=vec4(c,a); }'].join('\n')
   }));
   wall.renderOrder = -2; scene.add(band(wall, -58, 170));
+
+  /* ---------- glowworms on the walls of the first stretch, some with silk threads hanging into the tunnel ---------- */
+  (function () {
+    var n = small ? 420 : 760, p = [], r = [], lp = [], lr = [], i, a, z, clump = 0, ca = 0, cz = 0;
+    for (i = 0; i < n; i++) {
+      if (clump-- <= 0) { clump = 4 + rnd() * 12; ca = rnd() * 6.283; cz = 20 - Math.pow(rnd(), 1.35) * 62; }  // they gather in colonies, fewer the deeper you go
+      a = ca + (rnd() - .5) * .55; z = cz + (rnd() - .5) * 5; p.push(Math.cos(a) * 8, Math.sin(a) * 8, z); r.push(rnd(), rnd() * rnd());
+      if (Math.sin(a) > .1 && rnd() < .4) { var L = .5 + rnd() * 1.5, sd = rnd(); for (var k = 0; k < 2; k++) { lp.push(Math.cos(a) * 8, Math.sin(a) * 8, z); lr.push(k * L, sd); } }
+    }
+    var place = SJ.noise + WORM + 'vec3 onWall(vec3 p){ float n=fbm(p*vec3(.33,.33,.2))-.45; p.xy*=(1.-n*.62)*.965; return p; }\n';
+    var g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('aR', new THREE.Float32BufferAttribute(r, 2));
+    var worms = new THREE.Points(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { uTime: T, uPR: PR },
+      vertexShader: 'attribute vec2 aR; uniform float uTime,uPR; varying vec3 vC; varying float vA; ' + place + 'void main(){ vec3 w=onWall(position); vec4 m=viewMatrix*vec4(w,1.); float d=-m.z; vC=mix(wormHue(w),vec3(.3,.8,1.),.35*step(.7,aR.x)); vA=(.72+.28*sin(uTime*(.5+aR.x)+aR.x*60.))*wormZone(w.z+8.)*smoothstep(.6,3.,d)*smoothstep(70.,40.,d); gl_PointSize=(.5+aR.y*1.1)*800.*uPR/max(d,.1); gl_Position=projectionMatrix*m; }',
+      fragmentShader: 'varying vec3 vC; varying float vA; void main(){ float d=length(gl_PointCoord-.5)*2.; float s=max(0.,1.-d); gl_FragColor=vec4((vC*(s*s*.4+pow(s,5.)*.8)+(vC*.35+.65)*smoothstep(.17,.05,d))*vA,1.); }' }));
+    worms.frustumCulled = false; worms.renderOrder = 3; scene.add(band(worms, 0, 60));
+    var h = new THREE.BufferGeometry(); h.setAttribute('position', new THREE.Float32BufferAttribute(lp, 3)); h.setAttribute('aR', new THREE.Float32BufferAttribute(lr, 2));
+    var silk = new THREE.LineSegments(h, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { uTime: T },
+      vertexShader: 'attribute vec2 aR; uniform float uTime; varying vec3 vC; varying float vY,vA; ' + place + 'void main(){ vec3 w=onWall(position); vC=wormHue(w); vA=wormZone(w.z+8.); w.y-=aR.x; w.x+=sin(uTime*.8+aR.y*40.)*.06*aR.x; vY=aR.x; gl_Position=projectionMatrix*viewMatrix*vec4(w,1.); }',
+      fragmentShader: 'varying vec3 vC; varying float vY,vA; void main(){ float bead=pow(.5+.5*sin(vY*46.),6.); gl_FragColor=vec4((vC*.6+.3)*(.22+.75*bead)*vA*smoothstep(2.1,.2,vY),1.); }' }));
+    silk.frustumCulled = false; silk.renderOrder = 3; scene.add(band(silk, 0, 60));
+  })();
 
   /* ---------- vines ---------- */
   var TOP = 12, BOT = END + 8, ANG = small ? [.62, 2.45, 3.85, 5.55] : [.5, .95, 2.2, 2.68, 3.72, 4.25, 5.2, 5.78];
