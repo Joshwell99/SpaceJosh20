@@ -91,9 +91,9 @@
   var meadow = SJ.Meadow(small), hole = SJ.Hole(small, DPR, reduce), rt = new THREE.WebGLRenderTarget(4, 4), LU = meadow.lens.material.uniforms, LENS = .7;
   LU.uHole.value = rt.texture;
   // what the plain glass magnifies: the meadow itself, without the glass
-  var gl2 = renderer.capabilities.isWebGL2, plain = gl2 ? new THREE.WebGLMultisampleRenderTarget(4, 4) : new THREE.WebGLRenderTarget(4, 4), opened = 0, bloomed = 0; LU.uPlain.value = plain.texture;
+  var gl2 = renderer.capabilities.isWebGL2, plain = gl2 ? new THREE.WebGLMultisampleRenderTarget(4, 4) : new THREE.WebGLRenderTarget(4, 4), opened = 0; LU.uPlain.value = plain.texture;
   function resize() {
-    var w = innerWidth, h = innerHeight; renderer.setPixelRatio(DPR); renderer.setSize(w, h, false); hole.PR.value = DPR; meadow.fly.material.uniforms.uPR.value = meadow.flowerPR.value = DPR;
+    var w = innerWidth, h = innerHeight; renderer.setPixelRatio(DPR); renderer.setSize(w, h, false); hole.PR.value = DPR; meadow.fly.material.uniforms.uPR.value = DPR;
     var b = renderer.getDrawingBufferSize(new THREE.Vector2()); rt.setSize(Math.round(b.x * LENS), Math.round(b.y * LENS)); plain.setSize(Math.round(b.x * LENS), Math.round(b.y * LENS)); LU.uRes.value.copy(b); meadow.resize(w, h); hole.resize(w, h);
   }
   addEventListener('resize', resize); resize();
@@ -118,10 +118,10 @@
       hole.camera.updateMatrixWorld(); covered = meadow.update(s, time, par.x, par.y); }
     if (under || covered) { renderer.setRenderTarget(null); renderer.render(hole.scene, hole.camera); }
     else {
-      var op = Math.max(opened, clamp(s / .16)); op = op * op * (3 - 2 * op); meadow.open.value = op; meadow.bloom.value = bloomed;
+      var op = Math.max(opened, clamp(s / .16)); op = op * op * (3 - 2 * op); meadow.open.value = op;
       meadow.pull.value = reduce ? 0 : clamp((op - .5) * 2) * (.78 + .22 * Math.sin(time * .9)) * (1 - clamp(s * 3));
       if (op > 0) { hole.PR.value = DPR * LENS; renderer.setRenderTarget(rt); renderer.render(hole.scene, hole.camera); hole.PR.value = DPR; }
-      if (op < 1) { var fp = meadow.fly.material.uniforms.uPR; meadow.glass.visible = meadow.flower.visible = false; fp.value = DPR * LENS; renderer.setRenderTarget(plain); renderer.render(meadow.scene, meadow.camera); fp.value = DPR; meadow.glass.visible = meadow.flower.visible = true; }
+      if (op < 1) { var fp = meadow.fly.material.uniforms.uPR; meadow.glass.visible = false; fp.value = DPR * LENS; renderer.setRenderTarget(plain); renderer.render(meadow.scene, meadow.camera); fp.value = DPR; meadow.glass.visible = true; }
       renderer.setRenderTarget(null); renderer.render(meadow.scene, meadow.camera); }
 
     var o = 1 - clamp(s / .3); open.style.opacity = o; open.style.visibility = o > .01 ? 'visible' : 'hidden'; open.firstElementChild.style.transform = 'translateY(' + (-s * 160) + 'px)';
@@ -144,8 +144,7 @@
     var words = b.querySelectorAll('.word'), dots = words[words.length - 1], hole = words[words.length - 2]; while (dots.firstChild) { dots.firstChild.className = 'dots'; hole.appendChild(dots.firstChild); } dots.remove();  // the dots never drop to a line of their own
   })();
   function openAt(m) { return clamp((m - meadow.RUNS - .1) / 1.9); }  // the hole opens in the glass once the trail has touched it
-  function bloomAt(m) { var x = clamp((m - meadow.RUNS - .75) / .7); return x * x * (3 - 2 * x); }  // the anthers light up as the strand reaches the top of the stem
-  if (window.SJ_STILL) { window.SJ_MAGIC = function (m, late) { opened = openAt(m); bloomed = bloomAt(m); meadow.magic.value = m; s = 0; time = 13 + (late || 0); draw(0); }; window.SJ_STILL = function (q, t) { opened = bloomed = 1; s = q; time = t; draw(0); }; window.SJ_NAP = function (t) { nap.still(t, t); }; return; }  // lets a test draw one exact frame
+  if (window.SJ_STILL) { window.SJ_MAGIC = function (m, late) { opened = openAt(m); meadow.magic.value = m; s = 0; time = 13 + (late || 0); draw(0); }; window.SJ_STILL = function (q, t) { opened = 1; s = q; time = t; draw(0); }; window.SJ_NAP = function (t) { nap.still(t, t); }; return; }  // lets a test draw one exact frame
 
   /* draw every object once, small and out of sight, so nothing has to be prepared in the middle of a move */
   var tiny = new THREE.WebGLRenderTarget(16, 16);
@@ -180,21 +179,22 @@
   }
   /* the words catch the light one letter at a time, then give off a few sparkles */
   function lightWords() {
-    var b = $('fall'), o = overlay(5), g = o.g, t = 0, made = 0, dust = [], N = letters.length, STEP = .034, box = b.getBoundingClientRect(), where = letters.map(function (l) { var r = l.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2, r.height]; });
+    var b = $('fall'), o = overlay(5), g = o.g, t = 0, made = 0, dust = [], N = letters.length, STEP = .017, box = b.getBoundingClientRect(), where = letters.map(function (l) { var r = l.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2, r.height]; });
     letters.forEach(function (l, i) { l.style.animationDelay = i * STEP + 's'; }); b.classList.add('lit'); SJSound.glints();
     return function (dt) {
       t += dt; g.clearRect(0, 0, innerWidth, innerHeight); o.c.style.opacity = open.style.opacity;
-      for (; made < Math.min(N, t / STEP) * 1.6; made++) { var w = where[Math.min(N - 1, Math.floor(made / 1.6))]; dust.push({ x: w[0] + (Math.random() - .5) * 16, y: w[1] + (Math.random() - .5) * w[2] * .9, vx: (Math.random() - .5) * 9, vy: -4 - Math.random() * 13, t: made / 1.6 * STEP + Math.random() * .35, life: .7 + Math.random() * .8, r: 1.6 + Math.random() * Math.random() * 4.5, f: Math.random() * 6 }); }
+      for (; made < Math.min(N, t / STEP) * 1.6; made++) { var w = where[Math.min(N - 1, Math.floor(made / 1.6))]; dust.push({ x: w[0] + (Math.random() - .5) * 16, y: w[1] + (Math.random() - .5) * w[2] * .9, vx: (Math.random() - .5) * 9, vy: -4 - Math.random() * 13, t: made / 1.6 * STEP + Math.random() * .35, life: .45 + Math.random() * .5, r: 1.6 + Math.random() * Math.random() * 4.5, f: Math.random() * 6 }); }
       dust.forEach(function (d) { var a = t - d.t; if (a < 0 || a > d.life) return; var f = a / d.life; twinkle(g, d.x + d.vx * a, d.y + d.vy * a, d.r * Math.sin(f * Math.PI), Math.sin(f * Math.PI) * (.7 + .3 * Math.sin(a * 15 + d.f)), d.r > 3 ? '#fff6dc' : '#ffb347'); });
-      if (t < N * STEP + 2.2) return true; b.classList.remove('lit'); o.c.remove(); return false;
+      if (t < N * STEP + 1.5) return true; b.classList.remove('lit'); o.c.remove(); return false;
     };
   }
   var acts = [], spell = -1, worded = false;
-  function finish() { if (spell === -2) return; spell = -2; opened = bloomed = 1; worded = true; }  // everything in its final state
+  function finish() { if (spell === -2) return; spell = -2; opened = 1; worded = true; }  // everything in its final state
   function magic(dt) {  // everything runs on the same clock as the scene, so it stays in step on any device
     if (reduce || s > .3) finish();
-    if (spell === -1 && time > 1) { spell = 0; acts.push(shootingStar(function () { if (spell === 0) spell = .0001; })); }
-    if (spell > 0) { spell += dt; opened = openAt(spell); bloomed = bloomAt(spell); if (!worded && spell > meadow.RUNS + .9) { worded = true; acts.push(lightWords()); } if (spell > meadow.RUNS + 4) finish(); }
+    if (spell === -1 && time > .6) { spell = 0; acts.push(shootingStar(function () { if (spell === 0) spell = .0001; })); }
+    if (spell > 0) { spell += dt * 2;  // the energy's own clock runs at double speed
+      opened = openAt(spell); if (!worded && spell > meadow.RUNS + .9) { worded = true; acts.push(lightWords()); } if (spell > meadow.RUNS + 4) finish(); }
     meadow.magic.value = spell > 0 ? spell : -1; meadow.magicFade.value = 1 - clamp(s * 9);
     acts = acts.filter(function (f) { return f(dt); });
   }
