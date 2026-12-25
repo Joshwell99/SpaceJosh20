@@ -202,13 +202,14 @@
       if (t < N * STEP + 1.5) return true; b.classList.remove('lit'); o.c.remove(); return false;
     };
   }
-  var acts = [], spell = -1, worded = false;
-  function finish() { if (spell === -2) return; spell = -2; opened = 1; worded = true; }  // everything in its final state
+  var acts = [], spell = -1, worded = false, bloomed = false;
+  function bloom() { if (!bloomed) { bloomed = true; SJSound.opening(); } }  // the sound of the rabbit hole waking in the glass
+  function finish() { if (spell === -2) return; if (!reduce) bloom(); spell = -2; opened = 1; worded = true; }  // everything in its final state
   function magic(dt) {  // everything runs on the same clock as the scene, so it stays in step on any device
     if (reduce || s > .3) finish();
-    if (spell === -1 && at === 0 && s > -.012) { spell = 0; acts.push(shootingStar(function () { if (spell === 0) spell = .0001; })); }
+    if (spell === -1 && at === 0 && s > -.012) { spell = 0; acts.push(shootingStar(function () { if (spell === 0) { spell = .0001; SJSound.trail(); } })); }
     if (spell > 0) { spell += dt * 2;  // the energy's own clock runs at double speed
-      opened = openAt(spell); if (!worded && spell > meadow.RUNS + .9) { worded = true; acts.push(lightWords()); } if (spell > meadow.RUNS + 4) finish(); }
+      if (spell > meadow.RUNS) bloom(); opened = openAt(spell); if (!worded && spell > meadow.RUNS + .9) { worded = true; acts.push(lightWords()); } if (spell > meadow.RUNS + 4) finish(); }
     meadow.magic.value = spell > 0 ? spell : -1; meadow.magicFade.value = 1 - clamp(s * 9);
     acts = acts.filter(function (f) { return f(dt); });
   }
