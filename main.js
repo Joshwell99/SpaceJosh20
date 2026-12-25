@@ -99,7 +99,7 @@
     var w = innerWidth, h = innerHeight; renderer.setPixelRatio(DPR); renderer.setSize(w, h, false); hole.PR.value = DPR; meadow.fly.material.uniforms.uPR.value = DPR;
     var b = renderer.getDrawingBufferSize(new THREE.Vector2()); rt.setSize(Math.round(b.x * LENS), Math.round(b.y * LENS)); plain.setSize(Math.round(b.x * LENS), Math.round(b.y * LENS)); LU.uRes.value.copy(b); meadow.resize(w, h); hole.resize(w, h); placeTitle();
   }
-  /* one title: in the sky it is large and in the middle of the screen; as you look down it settles into its place above the sunset */
+  /* the title belongs to the night sky: as you look down it goes up out of view with the stars */
   var h1 = open.querySelector('h1'), perch = $('perch'), home = { y: 0, k: 1 };
   function placeTitle() {
     h1.style.transform = 'none'; open.firstElementChild.style.transform = 'none'; var r = h1.getBoundingClientRect(); if (!r.width) return;
@@ -120,7 +120,7 @@
   canvas.addEventListener('click', function () { pick(s); if (overSpider >= 0) { hole.spiders[overSpider].goal = 9; return; } if (at === -1) { goTo(0); return; } if (hovered < 0) return; if (hovered === P.length - 1) goTo(CONNECT); else $('go-' + hovered).click(); });
   if (location.hash === '#connect') s = at = CONNECT;
 
-  var shown = -9, time = 0;
+  var shown = -9, time = 0, invite = 0;  // invite: the button fades in as the rabbit hole opens in the glass, then stays
   function clamp(x) { return Math.min(1, Math.max(0, x)); }
   function draw(dt) {
     var under = s >= 1, covered = false, up = clamp(-s), low = Math.max(0, s);
@@ -136,8 +136,8 @@
       renderer.setRenderTarget(null); renderer.render(meadow.scene, meadow.camera); }
 
     var o = 1 - clamp(s / .3); open.style.opacity = o; open.style.visibility = o > .01 ? 'visible' : 'hidden'; open.firstElementChild.style.transform = 'translateY(' + (-low * 160) + 'px)';
-    h1.style.transform = up ? 'translateY(' + (home.y * up).toFixed(2) + 'px) scale(' + (1 + (home.k - 1) * up).toFixed(4) + ')' : '';
-    var f = clamp(1 - up * 3.2); $('fall').style.opacity = f; $('fall').style.visibility = f > .01 ? '' : 'hidden'; $('down').classList.toggle('on', above() && up > .97);
+    h1.style.visibility = up > .3 ? '' : 'hidden'; h1.style.transform = 'translateY(' + (home.y - (1 - up) * innerHeight * 1.3).toFixed(2) + 'px) scale(' + home.k.toFixed(4) + ')';
+    if (bloomed || worded) invite = Math.min(1, invite + dt / .8); var f = clamp(1 - up * 3.2) * invite * invite * (3 - 2 * invite); $('fall').style.opacity = f; $('fall').style.visibility = f > .01 ? '' : 'hidden'; $('down').classList.toggle('on', above() && up > .97);
     $('sound').classList.toggle('wait', up > .3 && !SJSound.playing()); fly.tick(dt, above() && up > .45, s);
     $('leak').style.opacity = (.75 + .25 * (1 - clamp((s - .6) / .5))) * (1 - .85 * up);
     SJSound.depth(clamp((s - .15) / 1.0));
@@ -158,7 +158,7 @@
     var words = b.querySelectorAll('.word'), dots = words[words.length - 1], hole = words[words.length - 2]; while (dots.firstChild) { dots.firstChild.className = 'dots'; hole.appendChild(dots.firstChild); } dots.remove();  // the dots never drop to a line of their own
   })();
   function openAt(m) { return clamp((m - meadow.RUNS - .1) / 1.9); }  // the hole opens in the glass once the trail has touched it
-  if (window.SJ_STILL) { window.SJ_MAGIC = function (m, late) { opened = openAt(m); meadow.magic.value = m; s = 0; time = 13 + (late || 0); draw(0); }; window.SJ_STILL = function (q, t) { opened = 1; s = q; time = t; draw(0); }; window.SJ_NAP = function (t) { nap.still(t, t); }; return; }  // lets a test draw one exact frame
+  if (window.SJ_STILL) { window.SJ_MAGIC = function (m, late) { opened = openAt(m); meadow.magic.value = m; s = 0; time = 13 + (late || 0); draw(0); }; window.SJ_STILL = function (q, t) { opened = invite = 1; s = q; time = t; draw(0); }; window.SJ_NAP = function (t) { nap.still(t, t); }; return; }  // lets a test draw one exact frame
 
   /* draw every object once, small and out of sight, so nothing has to be prepared in the middle of a move */
   var tiny = new THREE.WebGLRenderTarget(16, 16);
