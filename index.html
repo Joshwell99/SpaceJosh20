@@ -52,12 +52,11 @@ a { color: var(--aura); text-underline-offset: 4px; }
 
 /* the magic: star, sparkles and lit words */
 .magic { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; }
-.fall { word-spacing: .16em; } .fall i { font-style: normal; display: inline-block; opacity: 0; will-change: transform; } .fall .word { display: inline-block; white-space: nowrap; }
-.fall.seen i { opacity: 1; }
-.fall.lit i { animation: lit 1.5s ease-out both; }
-.fall.lit { animation: glow 3s ease-out; }
-@keyframes lit { 0% { opacity: 0; filter: blur(5px) } 22% { opacity: 1; color: #fff; text-shadow: 0 0 4px #bfe2ff, 0 0 14px #4fa6ff, 0 0 26px #4fa6ff; filter: blur(0) } 100% { opacity: 1; color: #a9d8ff; text-shadow: 0 0 10px rgba(79,166,255,.75) } }
-@keyframes glow { 0%, 100% { box-shadow: 0 0 0 1.5px rgba(124,192,255,.28), 5px 5px 0 rgba(10,6,18,.8), 0 0 0 rgba(79,166,255,0) } 35% { box-shadow: 0 0 0 1.5px rgba(124,192,255,.6), 5px 5px 0 rgba(10,6,18,.8), 0 0 30px rgba(79,166,255,.5) } }
+.fall i { font-style: normal; } .fall .word { display: inline-block; white-space: nowrap; }
+.fall.lit i { animation: lit 2s ease-out both; }
+.fall.lit { animation: warm 3s ease-out; }
+@keyframes lit { 0% { color: #06130c; text-shadow: none } 14% { color: #fff3c4; text-shadow: 0 0 3px #ff8a1a, 0 0 9px #ff8a1a, 0 0 18px #ffb347 } 48% { color: #c25a00; text-shadow: 0 0 7px #ffc46b } 100% { color: #06130c; text-shadow: none } }
+@keyframes warm { 0%, 100% { box-shadow: 5px 5px 0 #0a0612, 0 0 0 rgba(255,170,70,0) } 35% { box-shadow: 5px 5px 0 #0a0612, 0 0 34px rgba(255,170,70,.6) } }
 
 /* the arrow is there whenever the page is ready for the next swipe */
 .more { position: fixed; z-index: 6; left: 50%; bottom: 18px; width: 48px; height: 48px; margin-left: -24px; display: grid; place-items: center; border: 0; border-radius: 50%; background: rgba(38,13,42,.72); color: var(--lime); cursor: pointer; opacity: 0; visibility: hidden; transition: opacity .18s, visibility .18s; }
@@ -69,10 +68,10 @@ a { color: var(--aura); text-underline-offset: 4px; }
 .open { position: fixed; z-index: 4; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: space-between; padding: clamp(10px, 2.4vh, 26px) 16px clamp(20px, 4vh, 36px); text-align: center; pointer-events: none; }
 .open a, .open button { pointer-events: auto; }
 .open h1 { margin: 0; font: 400 min(6.67vw, 4.27rem)/1 var(--hand); color: var(--lime); text-shadow: .045em .045em 0 #0a0612; white-space: nowrap; }
-.fall { min-height: 60px; padding: 12px 30px 10px; border: 0; border-radius: 99px; background: #06040c; color: #a9d8ff; text-shadow: 0 0 10px rgba(79,166,255,.75); font: 400 clamp(1.3rem, 2.1vw, 1.75rem)/1.15 var(--hand); cursor: pointer; box-shadow: 0 0 0 1.5px rgba(124,192,255,.28), 5px 5px 0 rgba(10,6,18,.8); transition: transform .15s, box-shadow .15s; }
+.fall { min-height: 60px; padding: 12px 30px 10px; border: 0; border-radius: 99px; background: var(--lime); color: #06130c; font: 400 clamp(1.3rem, 2.1vw, 1.75rem)/1.15 var(--hand); cursor: pointer; box-shadow: 5px 5px 0 #0a0612; transition: transform .15s, box-shadow .15s; }
 .dots { position: relative; top: .26em; }
 @media (max-width: 400px) { .fall { padding-left: 12px; padding-right: 12px; } }
-.fall:hover { transform: translate(2px,2px); box-shadow: 0 0 0 1.5px rgba(124,192,255,.6), 3px 3px 0 rgba(10,6,18,.8); }
+.fall:hover { transform: translate(2px,2px); box-shadow: 3px 3px 0 #0a0612; }
 
 /* chapter 1 */
 .hero { position: fixed; z-index: 3; left: clamp(20px, 7vw, 110px); top: 56%; transform: translateY(-50%); width: min(560px, 46vw); }
@@ -197,10 +196,10 @@ a { color: var(--aura); text-underline-offset: 4px; }
 <div class="nogl" id="nogl"><p>Your browser can't draw the rabbit hole.<br>The <a href="https://joshwell99.github.io/SpaceJosh20/flat.html">flat version</a> has all the links.</p></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-<script src="sound.js?v=9"></script>
-<script src="meadow.js?v=9"></script>
-<script src="gunther.js?v=9"></script>
-<script src="hole.js?v=9"></script>
-<script src="main.js?v=9"></script>
+<script src="sound.js?v=10"></script>
+<script src="meadow.js?v=10"></script>
+<script src="gunther.js?v=10"></script>
+<script src="hole.js?v=10"></script>
+<script src="main.js?v=10"></script>
 </body>
 </html>
