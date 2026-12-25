@@ -124,6 +124,13 @@ a { color: var(--aura); text-underline-offset: 4px; }
   .connect .box { padding-bottom: 100px; }
   .nap { right: -40px; bottom: -30px; width: 270px; height: 176px; }
 }
+/* phones: the title fills two thirds of the top third of the screen, centred in it */
+@media (max-width: 560px) and (orientation: portrait) {
+  .open { padding-top: 0; }
+  .open > div:first-child { height: 33.333vh; height: 33.333svh; display: grid; place-items: center; }
+  .open h1 { font-size: min(11.9vh, 21vw); font-size: min(11.9svh, 21vw); line-height: .94; }
+  .open h1 span { display: block; }
+}
 @media (max-width: 560px) { .mark { display: none; } .chapters { margin: 0 auto; } .chapters a { min-width: 44px; min-height: 44px; } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
 </style>
@@ -139,7 +146,7 @@ a { color: var(--aura); text-underline-offset: 4px; }
 
 <header class="open" id="open">
   <div>
-    <h1>Space Josh 20</h1>
+    <h1><span>Space</span> <span>Josh 20</span></h1>
   </div>
   <div>
     <button class="fall" id="fall" type="button">Fall down the cosmic rabbit hole</button>
@@ -174,14 +181,14 @@ a { color: var(--aura); text-underline-offset: 4px; }
 
 <button class="more" id="more" type="button" aria-label="Next"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8l8 8 8-8"/></svg></button>
 
-<button class="sound" id="sound" type="button" aria-pressed="false"><i aria-hidden="true"><b></b><b></b><b></b><b></b></i><span>Sound off</span></button>
+<button class="sound" id="sound" type="button" aria-pressed="false"><i aria-hidden="true"><b></b><b></b><b></b><b></b></i><span>Sound on</span></button>
 <div class="nogl" id="nogl"><p>Your browser can't draw the rabbit hole.<br>The <a href="https://joshwell99.github.io/SpaceJosh20/flat.html">flat version</a> has all the links.</p></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-<script src="sound.js?v=2"></script>
-<script src="meadow.js?v=2"></script>
-<script src="gunther.js?v=2"></script>
-<script src="hole.js?v=2"></script>
-<script src="main.js?v=2"></script>
+<script src="sound.js?v=3"></script>
+<script src="meadow.js?v=3"></script>
+<script src="gunther.js?v=3"></script>
+<script src="hole.js?v=3"></script>
+<script src="main.js?v=3"></script>
 </body>
 </html>
