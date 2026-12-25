@@ -465,9 +465,10 @@ SJ.Hole = function (small, DPR, reduce) {
     var L = new THREE.InstancedMesh(lg, lm, lf.length), M = new THREE.Matrix4(), Q = new THREE.Quaternion(); lf.forEach(function (d, i) { Q.setFromEuler(new THREE.Euler(.35 + rnd() * .4, (rnd() - .5) * .8, Math.PI + (d[3] - 3.14) * .5)); M.compose(new V3(d[0], d[1], d[2]), Q, new V3(d[4], d[4] * 1.1, d[4])); L.setMatrixAt(i, M); }); L.frustumCulled = false; perch.add(L);
     [[-3.3, 1.15, -.5, '#ff7a8a'], [4.6, .15, .2, '#7cffb2'], [2.6, -2.5, .3, '#ffc56b']].forEach(function (f) { var h = halo(f[3], .9, .55); h.position.set(f[0], f[1], f[2]); perch.add(h); });
   })();
-  // the run: in from behind the black hole, across the sky, round and back to the letter
-  var RUN = [[32, 15, -34], [12, 13.5, -26], [-9, 10.5, -17], [-19, 6, -7], [-14.5, 1.2, 2.4], [-8.6, -.2, 1.9], [-4.75, -.2, 1.3]];
-  var runW = new THREE.CatmullRomCurve3(RUN.map(function (q) { return new V3(q[0], q[1], q[2]); })), runT = new THREE.CatmullRomCurve3(RUN.map(function (q, i) { return i === 6 ? new V3(-3.45, 0, 1.3) : new V3(q[0] * .5, q[1] * 1.05 + (i < 4 ? 2 : 0), q[2]); }));
+  // the run: he is already part-way across the sky when you turn to the letter, comes round and down to it, and is there in RUNT seconds at the pace of a real gallop
+  var RUNT = 2.9, RUN = [[13, 12.5, -27], [2, 10.5, -19.5], [-8.5, 6.6, -10], [-11.6, 2, -1.6], [-8.6, -.1, 1.9], [-4.75, -.2, 1.3]], RUNP = [[8, 13, -27], [2.5, 11.5, -20], [-3.4, 8, -11], [-6.4, 3, -2.6], [-5.6, .2, 1.8], [-3.45, 0, 1.3]];
+  var track3 = function (R) { return new THREE.CatmullRomCurve3(R.map(function (q) { return new V3(q[0], q[1], q[2]); })); }, runW = track3(RUN), runT = track3(RUNP);
+  function along(r) { var k = .55, m = 2 * k / (1 + k); if (r < k) return r / k * m; r = (r - k) / (1 - k); return m + (1 - m) * (1 - (1 - r) * (1 - r)); }  // a steady run, then slowing smoothly to a stop
   var act = { run: 0, ph: 0, press: 0 }, dA = new V3(), dB = new V3();
   function gunther(q, time, dt) {
     var ic = portals[portals.length - 1].icon, press = 0, open = 0;
@@ -475,15 +476,14 @@ SJ.Hole = function (small, DPR, reduce) {
       gun.g.visible = perch.visible && q < 2; act.run = 0; if (!gun.g.visible) return;
       var bs = perch.scale.x; gun.pose('branch', 0, time); gun.g.scale.setScalar(bs); gun.g.rotation.set(0, 0, 0); gun.g.position.set(perch.position.x - .1 * bs, perch.position.y + .1 * bs, perch.position.z + .05); gun.fade.value = 1 - sm(46, 72, camera.position.z - BIO); gun.sync(camera); return;
     }
-    gun.fade.value = 1;
-    var go = q > 6.42 ? 1 : 0; if (dt > 0) { act.run = q < 6.3 ? 0 : go ? Math.min(1, act.run + dt / 5.6 * (q > 6.98 ? 1.25 : 1)) : act.run; } else { act.run = sm(6.42, 6.97, q); act.ph = time; }
+    var go = q > 6.42 ? 1 : 0; if (dt > 0) { act.run = q < 6.3 ? 0 : go ? Math.min(1, act.run + dt / RUNT) : act.run; } else { act.run = sm(6.42, 6.97, q); act.ph = time; }
     var j = sm(7.03, 7.5, q); if (j > 0 && act.run < 1) act.run = Math.min(1, act.run + dt * 1.6);
-    gun.g.visible = q > 6.35 && act.run > 0 && j < .985; 
-    var curve = wide ? runW : runT, e = 1 - Math.pow(1 - act.run, 1.55), slow = sm(.72, .97, act.run), S = (wide ? 1.5 : 1.02);
+    gun.fade.value = sm(0, .13, act.run); gun.g.visible = q > 6.35 && act.run > 0 && j < .985; 
+    var curve = wide ? runW : runT, e = along(act.run), slow = sm(.6, .95, act.run), S = (wide ? 1.5 : 1.02);
     act.ph += dt * (2.2 - slow * 1.2);
     if (gun.g.visible) {
-      curve.getPointAt(e, dA); curve.getTangentAt(Math.min(e, .999), dB); var yaw = Math.atan2(-dB.z, dB.x), end = sm(.9, 1, act.run); yaw *= 1 - end; 
-      gun.pose('gallop', act.ph, time); gun.blend('walk', act.ph, time, sm(.6, .82, act.run));
+      curve.getPointAt(e, dA); curve.getTangentAt(Math.min(e, .999), dB); var yaw = Math.atan2(-dB.z, dB.x), end = sm(.85, 1, act.run); yaw *= 1 - end; 
+      gun.pose('gallop', act.ph, time); gun.blend('walk', act.ph, time, sm(.66, .84, act.run));
       // at the letter: two head rubs, then a look back at you
       var cy = (time * .19) % 1, rub = Math.pow(Math.max(0, Math.sin(cy * 6.283 * 2)), 1.5) * (cy < .5 ? 1 : 0), look = sm(.56, .64, cy) * (1 - sm(.86, .94, cy)); press = rub * end * (1 - sm(0, .12, j));
       gun.blend('stand', press, time, end); gun.head.y += look * 1.05 * end * (1 - j); gun.head.x += look * .1 * end;
@@ -562,5 +562,5 @@ gunther(q, time, dt);
     spiders.forEach(function (s, k) { if (!s.g.visible) return; s.up += (s.goal - s.up) * .05; if (s.up > 8.5) s.goal = 0; s.g.position.x = s.x * (wide ? 1 : .6) + Math.sin(time * .5 + k) * .22; s.g.position.y = s.y + Math.sin(time * .42 + k * 2) * .55 + s.up; s.g.rotation.z = Math.sin(time * .5 + k) * .06; s.g.rotation.y = Math.sin(time * .3 + k) * .4; var v = 2.2 + (s.goal ? 14 : 0); s.legs.forEach(function (l) { l.m.rotation.z = Math.sin(time * v + l.i * 1.5 + (l.s > 0 ? 0 : 1.6)) * .13 * l.s; l.m.rotation.y = Math.cos(time * v * .8 + l.i * 1.9) * .13; }); });
     return pos;
   }
-  return { scene: scene, camera: camera, resize: resize, update: update, hits: hits, spiders: spiders, stops: W, PR: PR };
+  return { act: act, scene: scene, camera: camera, resize: resize, update: update, hits: hits, spiders: spiders, stops: W, PR: PR };
 };
