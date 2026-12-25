@@ -122,7 +122,8 @@
   canvas.addEventListener('click', function () { pick(s); if (overSpider >= 0) { hole.spiders[overSpider].goal = 9; return; } if (at === -1) { goTo(0); return; } if (hovered < 0) return; if (hovered === P.length - 1) goTo(CONNECT); else $('go-' + hovered).click(); });
   if (location.hash === '#connect') s = at = CONNECT;
 
-  var shown = -9, time = 0, invite = 0;  // invite: the words in the sky, once the rabbit hole has opened in the glass; then they stay
+  var shown = -9, time = 0, invite = 0, written = false;  // written: the last letter has landed
+  // invite: the words in the sky, once the rabbit hole has opened in the glass; then they stay
   function clamp(x) { return Math.min(1, Math.max(0, x)); }
   function draw(dt) {
     var under = s >= 1, covered = false, up = clamp(-s), low = Math.max(0, s);
@@ -140,7 +141,7 @@
     var o = 1 - clamp(s / .3); open.style.opacity = o; open.style.visibility = o > .01 ? 'visible' : 'hidden'; open.firstElementChild.style.transform = 'translateY(' + (-low * 160) + 'px)';
     h1.style.visibility = up > .3 ? '' : 'hidden'; h1.style.transform = 'translateY(' + (home.y - (1 - up) * innerHeight * 1.3).toFixed(2) + 'px) scale(' + home.k.toFixed(4) + ')';
     var lit = $('fall').classList.contains('lit'); if (lit) invite = 1; else if (worded) invite = Math.min(1, invite + dt / .8);  // the letters write themselves in; the words only fade in as a whole when that was skipped
-     var f = clamp(1 - up * 3.2) * invite * invite * (3 - 2 * invite); $('fall').style.opacity = f; $('fall').style.visibility = f > .01 ? '' : 'hidden'; $('down').classList.toggle('on', above() && up > .97); $('further').classList.toggle('on', ground() && invite >= 1 && !lit && s < .02 && !up);
+     var f = clamp(1 - up * 3.2) * invite * invite * (3 - 2 * invite); $('fall').style.opacity = f; $('fall').style.visibility = f > .01 ? '' : 'hidden'; $('down').classList.toggle('on', above() && up > .97); $('further').classList.toggle('on', ground() && invite >= 1 && (written || !lit) && s < .02 && !up);
     $('sound').classList.toggle('wait', up > .3 && !SJSound.playing()); fly.tick(dt, above() && up > .45, s);
     $('leak').style.opacity = (.75 + .25 * (1 - clamp((s - .6) / .5))) * (1 - .85 * up);
     SJSound.depth(clamp((s - .15) / 1.0));
@@ -202,6 +203,7 @@
       t += dt; g.clearRect(0, 0, innerWidth, innerHeight); o.c.style.opacity = open.style.opacity;
       for (; made < Math.min(N, t / STEP) * 1.6; made++) { var w = where[Math.min(N - 1, Math.floor(made / 1.6))]; dust.push({ x: w[0] + (Math.random() - .5) * 16, y: w[1] + (Math.random() - .5) * w[2] * .9, vx: (Math.random() - .5) * 9, vy: -4 - Math.random() * 13, t: made / 1.6 * STEP + Math.random() * .35, life: .45 + Math.random() * .5, r: 1.6 + Math.random() * Math.random() * 4.5, f: Math.random() * 6 }); }
       dust.forEach(function (d) { var a = t - d.t; if (a < 0 || a > d.life) return; var f = a / d.life; twinkle(g, d.x + d.vx * a, d.y + d.vy * a, d.r * Math.sin(f * Math.PI), Math.sin(f * Math.PI) * (.7 + .3 * Math.sin(a * 15 + d.f)), d.r > 3 ? '#fff6dc' : '#ffb347'); });
+      if (t > N * STEP + .1) written = true;
       if (t < N * STEP + 1.5) return true; b.classList.remove('lit'); o.c.remove(); return false;
     };
   }
