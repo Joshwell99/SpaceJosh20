@@ -32,6 +32,13 @@ a { color: var(--aura); text-underline-offset: 4px; }
 .film { position: fixed; inset: 0; z-index: 2; pointer-events: none; overflow: hidden; }
 .grain { position: absolute; inset: -128px; opacity: .06; animation: grain .5s steps(1) infinite; }
 .film::after { content: ""; position: absolute; inset: 0; background: radial-gradient(ellipse 66% 64% at 50% 49%, rgba(4,2,12,0) 42%, rgba(4,2,12,.06) 52%, rgba(4,2,12,.2) 63%, rgba(4,2,12,.42) 75%, rgba(4,2,12,.64) 87%, rgba(4,2,12,.8) 100%); }
+/* the past: the sky is now, sharp and clean; through the glass you are inside an old roll of film. --past runs 0 to 1. */
+.film { --past: 0; }
+.faded { position: absolute; inset: 0; background: linear-gradient(rgba(208,128,96,.085), rgba(176,96,120,.075) 60%, rgba(140,84,140,.085)); opacity: var(--past); }  /* lifted, warm shadows, like a print left in a drawer; light enough that the bright colours keep their glow */
+.dust { position: absolute; inset: 0; width: 100%; height: 100%; opacity: var(--past); }
+.gate { position: absolute; inset: 0; border-radius: 38px; box-shadow: 0 0 20px 34px rgba(10,5,14,.92); opacity: var(--past); }  /* the soft round corners of a projected frame */
+.expose { position: fixed; inset: 0; z-index: 7; pointer-events: none; opacity: 0; background: radial-gradient(circle at 50% 48%, #fff6e0, #ffd9a0 45%, #ff9a5a 85%, #e8653f); }
+.expose.dark { background: #080410; }
 .leak { position: absolute; inset: -12%; background: radial-gradient(ellipse 42% 85% at 92% 30%, rgba(255,120,50,.38), transparent 70%), radial-gradient(ellipse 28% 60% at 7% 80%, rgba(255,60,120,.24), transparent 70%); mix-blend-mode: screen; animation: leak 9s ease-in-out infinite alternate; }
 @keyframes grain { 0% { transform: translate(0,0) } 17% { transform: translate(-61px,37px) } 34% { transform: translate(43px,-83px) } 51% { transform: translate(-97px,-29px) } 68% { transform: translate(71px,91px) } 85% { transform: translate(-19px,-107px) } }
 @keyframes leak { from { transform: translateX(3%) } to { transform: translateX(-4%) } }
@@ -165,7 +172,7 @@ a { color: var(--aura); text-underline-offset: 4px; }
 </head>
 <body>
 <canvas id="scene" aria-label="A night sky seen up through the trees, then sunset grass with a magnifying glass. Inside the lens is a rabbit hole into space, lined with vines and glowing portals."></canvas>
-<div class="film" aria-hidden="true"><div class="leak" id="leak"></div><div class="grain" id="grain"></div></div>
+<div class="film" id="film" aria-hidden="true"><div class="faded"></div><div class="leak" id="leak"></div><canvas class="dust" id="dust"></canvas><div class="gate"></div><div class="grain" id="grain"></div></div>
 
 <nav class="nav off" id="nav" aria-label="Chapters">
   <a class="mark" href="#" data-go="0">Space Josh 20</a>
@@ -181,6 +188,7 @@ a { color: var(--aura); text-underline-offset: 4px; }
   </div>
 </header>
 
+<div class="expose" id="flash"></div><div class="expose dark" id="blade"></div>
 <canvas class="fly" id="butterfly" aria-hidden="true"></canvas>
 <button class="down" id="down" type="button"><span class="touch">swipe down</span><span class="wheel">scroll down</span><svg viewBox="0 0 24 34" width="24" height="34" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4l8 7 8-7"/><path d="M4 13.5l8 7 8-7"/><path d="M4 23l8 7 8-7"/></svg></button>
 
@@ -218,11 +226,11 @@ a { color: var(--aura); text-underline-offset: 4px; }
 <div class="nogl" id="nogl"><p>Your browser can't draw the rabbit hole.<br>The <a href="https://joshwell99.github.io/SpaceJosh20/flat.html">flat version</a> has all the links.</p></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-<script src="sound.js?v=30"></script>
-<script src="meadow.js?v=30"></script>
-<script src="sky.js?v=30"></script>
-<script src="gunther.js?v=30"></script>
-<script src="hole.js?v=30"></script>
-<script src="main.js?v=30"></script>
+<script src="sound.js?v=31"></script>
+<script src="meadow.js?v=31"></script>
+<script src="sky.js?v=31"></script>
+<script src="gunther.js?v=31"></script>
+<script src="hole.js?v=31"></script>
+<script src="main.js?v=31"></script>
 </body>
 </html>
