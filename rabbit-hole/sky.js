@@ -40,7 +40,7 @@ SJ.Canopy = function (U, small) {
     function grow(x, y, d, ang, len, r, lv, f0, root) {
       var N = lv ? 7 : 11, pts = [at(x, y, d)], turn = (R() - .5) * .5, spots = [], st = len / N, f1 = f0 + [.5, .35, .25][lv];
       for (var i = 1; i <= N; i++) { ang += turn / N + (R() - .5) * (lv ? .3 : .24); x += Math.cos(ang) * st; y += Math.sin(ang) * st; d += st * (lv ? .5 : 1.7) * (.6 + R() * .8); pts.push(at(x, y, d)); spots.push([x, y, d, ang, i / N, f0 + (f1 - f0) * i / N]); if (lv && clear(x, y)) break; }
-      tube(pts, r, r * (lv < 2 ? .34 : .3), f0, f0 + (f1 - f0) * (pts.length - 1) / N);
+      tube(pts, r, r * (lv ? .1 : .3), f0, f0 + (f1 - f0) * (pts.length - 1) / N);
       if (root) tube([3, 2, 1, 0].map(function (q) { return at(root[0] + root[2] * q, root[1] + root[3] * q, root[4]); }), r * 1.5, r, 0, f0);
       spots.forEach(function (q, i) {
         if (lv < 2 && q[4] > (lv ? .15 : .12)) { var k = lv ? (R() < .5 ? 1 : 0) : (R() < .8 ? 1 : 2); while (k--) { var sd = (i + k) % 2 ? 1 : -1; grow(q[0], q[1], q[2], q[3] + sd * (.45 + R() * .6), len * (lv ? .5 : .5) * (.65 + R() * .5) * (1.15 - q[4] * .45), r * (lv ? .42 : .34) * (1.1 - q[4] * .5), lv + 1, q[5]); } }
@@ -62,7 +62,7 @@ SJ.Canopy = function (U, small) {
 
 /* The butterfly: two clear, glowing wings hinged on a body and turned in real 3D, drawn on its own small canvas. */
 SJ.Butterfly = function (el, seat, reduce) {
-  var S = 300, k = Math.min(devicePixelRatio || 1, 2), g; el.width = el.height = S * k; g = el.getContext('2d');
+  var S = 150, k = Math.min(devicePixelRatio || 1, 3), P = .5, g; el.width = el.height = S * k; g = el.getContext('2d');
   // a glasswing: long clear wings, so nearly all you see is the light in the veins and along the edges
   function wingShape(c, hind) {
     c.beginPath();
@@ -74,19 +74,18 @@ SJ.Butterfly = function (el, seat, reduce) {
     [[0, -4, 64, -90, 188, -168], [0, -3, 80, -74, 212, -146], [66, -54, 134, -94, 215, -114], [66, -54, 128, -70, 204, -82], [56, -30, 118, -46, 188, -52], [0, 0, 70, -20, 164, -22], [0, 2, 50, 4, 104, 6]],
     [[0, 0, 60, -10, 148, 22], [0, 1, 66, 6, 156, 56], [46, 8, 96, 34, 144, 90], [46, 8, 78, 52, 112, 120], [30, 14, 52, 62, 76, 128], [0, 4, 22, 48, 42, 100]]];
   function paint(hind) {
-    var c = document.createElement('canvas'); c.width = 520; c.height = 720; var x = c.getContext('2d'); x.scale(2, 2); x.translate(14, 194); x.lineCap = x.lineJoin = 'round';
+    var c = document.createElement('canvas'); c.width = 260 * P; c.height = 360 * P; var x = c.getContext('2d'); x.scale(P, P); x.translate(14, 194); x.lineCap = x.lineJoin = 'round';
     // the clear part: barely there, a little brighter toward the rim, with a drift of violet and aqua like light on a soap bubble
     x.save(); wingShape(x, hind); x.clip();
-    var f = x.createRadialGradient(10, 0, 6, 40, -20, hind ? 150 : 230); f.addColorStop(0, 'rgba(190,240,255,.5)'); f.addColorStop(.35, 'rgba(100,195,255,.2)'); f.addColorStop(.75, 'rgba(120,175,255,.2)'); f.addColorStop(1, 'rgba(160,225,255,.42)'); x.fillStyle = f; x.fillRect(-14, -194, 260, 360);
+    var f = x.createRadialGradient(10, 0, 6, 40, -20, hind ? 150 : 230); f.addColorStop(0, 'rgba(215,246,255,.75)'); f.addColorStop(.35, 'rgba(130,210,255,.42)'); f.addColorStop(.75, 'rgba(135,190,255,.34)'); f.addColorStop(1, 'rgba(170,230,255,.5)'); x.fillStyle = f; x.fillRect(-14, -194, 260, 360);
     [[hind ? 92 : 150, hind ? 30 : -96, 60, '150,120,255'], [hind ? 60 : 92, hind ? 70 : -46, 46, '90,255,225']].forEach(function (b) { var r = x.createRadialGradient(b[0], b[1], 0, b[0], b[1], b[2]); r.addColorStop(0, 'rgba(' + b[3] + ',.3)'); r.addColorStop(1, 'rgba(' + b[3] + ',0)'); x.fillStyle = r; x.fillRect(-14, -194, 260, 360); });
-    x.shadowColor = 'rgba(110,205,255,1)'; x.shadowBlur = 44; x.strokeStyle = 'rgba(120,205,255,.5)'; x.lineWidth = 5; wingShape(x, hind); x.stroke(); x.stroke(); x.restore();
+    x.shadowColor = 'rgba(110,205,255,1)'; x.shadowBlur = 26; x.strokeStyle = 'rgba(120,205,255,.5)'; x.lineWidth = 9; wingShape(x, hind); x.stroke(); x.stroke(); x.restore();
     function vein(w, col, blur) {
       x.strokeStyle = col; x.shadowColor = 'rgba(80,185,255,1)'; x.shadowBlur = blur;
       VEINS[hind ? 1 : 0].forEach(function (v) { x.lineWidth = w; x.beginPath(); x.moveTo(v[0], v[1]); x.quadraticCurveTo(v[2], v[3], v[4], v[5]); x.stroke(); });
       x.lineWidth = w * 1.7; wingShape(x, hind); x.stroke();
     }
-    x.globalCompositeOperation = 'lighter'; vein(3, 'rgba(60,150,255,.13)', 34); vein(1.5, 'rgba(120,210,255,.2)', 14); vein(.7, 'rgba(225,248,255,.34)', 5);
-    x.shadowBlur = 12; x.fillStyle = 'rgba(235,252,255,.9)'; (hind ? [[146, 60], [135, 90], [106, 116], [76, 121]] : [[208, -146], [208, -116], [197, -84], [180, -55], [157, -28]]).forEach(function (p, i) { x.beginPath(); x.arc(p[0], p[1], 1.9 - i * .15, 0, 7); x.fill(); });  // tiny lights along the edge
+    x.globalCompositeOperation = 'lighter'; vein(8, 'rgba(70,165,255,.16)', 22); vein(4, 'rgba(150,222,255,.3)', 8);
     return c;
   }
   var fore = paint(false), hind = paint(true);
@@ -95,10 +94,10 @@ SJ.Butterfly = function (el, seat, reduce) {
   var q = 0, flap = 0, clock = 0, up = true, cx = 0, cy = 0, x0 = null;
   function draw(size, tilt, open, bright, ghost) {
     // b: along the body (screen y up), n: the butterfly's back, toward you. Flat projection makes each wing a simple skew of its painting.
-    var b = norm([Math.sin(tilt) * .92, Math.cos(tilt) * .92, .34]), n = norm([-.34, -.2, .9]), r = norm(cross(b, n)), z = size / 400; n = cross(r, b);
+    var b = norm([Math.sin(tilt) * .92, Math.cos(tilt) * .92, .34]), n = norm([.34, -.2, .9]), r = norm(cross(b, n)), z = size / 400; n = cross(r, b);
     g.setTransform(k, 0, 0, k, 0, 0); g.clearRect(0, 0, S, S);
     g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1;
-    var G = g.createRadialGradient(S / 2, S / 2, 0, S / 2, S / 2, size * 1.05); [[0, .46], [.16, .28], [.4, .13], [.7, .04], [1, 0]].forEach(function (p) { G.addColorStop(p[0], 'rgba(90,185,255,' + p[1] * bright + ')'); }); g.fillStyle = G; g.fillRect(0, 0, S, S);
+    var G = g.createRadialGradient(S / 2, S / 2, 0, S / 2, S / 2, S / 2); [[0, .8], [.07, .5], [.16, .27], [.32, .12], [.58, .035], [1, 0]].forEach(function (p) { G.addColorStop(p[0], 'rgba(90,185,255,' + p[1] * bright + ')'); }); g.fillStyle = G; g.fillRect(0, 0, S, S);
     g.globalCompositeOperation = 'lighter';
     function wings(open, alpha) {
       [[hind, .9], [fore, 1]].forEach(function (w) {
@@ -111,10 +110,10 @@ SJ.Butterfly = function (el, seat, reduce) {
     }
     wings(open, 1); if (ghost) { wings(open - ghost, .3); wings(open - ghost * 2, .14); }  // in flight each beat leaves a fading echo
     g.setTransform(k * z, 0, 0, k * z, k * S / 2, k * S / 2); g.rotate(tilt); g.lineCap = 'round'; g.globalAlpha = bright;
-    [[0, 40, 3.4, 40], [0, -8, 5.2, 19], [0, -33, 4, 5.5]].forEach(function (e) {  // the body is only a thread of light
+    [[0, 40, 6, 42], [0, -8, 9, 21], [0, -33, 7, 8]].forEach(function (e) {  // the body is only a thread of light
       [[2.6, '70,170,255', .3], [1, '215,245,255', .6]].forEach(function (q) { g.save(); g.translate(e[0], e[1]); g.scale(e[2] * q[0], e[3] * (q[0] > 1 ? 1.15 : 1)); var B = g.createRadialGradient(0, 0, 0, 0, 0, 1); B.addColorStop(0, 'rgba(' + q[1] + ',' + q[2] + ')'); B.addColorStop(.5, 'rgba(' + q[1] + ',' + q[2] * .6 + ')'); B.addColorStop(1, 'rgba(' + q[1] + ',0)'); g.fillStyle = B; g.fillRect(-1, -1, 2, 2); g.restore(); });
     });
-    g.strokeStyle = 'rgba(170,230,255,.5)'; g.fillStyle = '#e8fbff'; g.lineWidth = 1.5; [-1, 1].forEach(function (d) { g.beginPath(); g.moveTo(d * 2, -36); g.quadraticCurveTo(d * 9, -74, d * 36, -98); g.stroke(); g.beginPath(); g.arc(d * 36, -98, 2.4, 0, 7); g.fill(); });
+    g.strokeStyle = 'rgba(170,230,255,.5)'; g.fillStyle = '#e8fbff'; g.lineWidth = 4; [-1, 1].forEach(function (d) { g.beginPath(); g.moveTo(d * 2, -36); g.quadraticCurveTo(d * 9, -74, d * 36, -98); g.stroke(); g.beginPath(); g.arc(d * 36, -98, 5, 0, 7); g.fill(); });
   }
   return {
     /* resting: it sits on the letter, slowly opening and closing its wings. Not resting: it lifts off and flutters up out of the frame. Coming back plays the flight the other way. */
@@ -124,10 +123,10 @@ SJ.Butterfly = function (el, seat, reduce) {
       clock += dt; var p = seat(), H = innerHeight, W = innerWidth, e = Math.min(1, q / .1), fly = e * e * (3 - 2 * e);
       flap += dt * (1.15 + fly * (30 + 9 * Math.sin(clock * 5.3)));
       var restA = .3 + .62 * Math.pow(.5 + .5 * Math.sin(clock * 1.15), 1.6), flyA = .5 + .85 * Math.sin(flap), a = restA * (1 - fly) + flyA * fly;
-      var y = -H * (.1 * q + 1.05 * Math.pow(q, 1.9)) - Math.sin(flap) * 4 * fly + Math.sin(q * 21) * H * .018 * fly, x = Math.min(W * .3, 260) * (Math.sin(q * 7.2) * .42 * q + q * q * .35) + Math.sin(q * 17) * 13 * fly;
+      var y = -H * (.1 * q + 1.05 * Math.pow(q, 1.9)) - Math.sin(flap) * 4 * fly + Math.sin(q * 21) * H * .018 * fly, x = -Math.min(W * .3, 260) * (Math.sin(q * 7.2) * .42 * q + q * q * .35) + Math.sin(q * 17) * 13 * fly;
       if (x0 === null) x0 = p[0] + x; var tx = p[0] + x, vx = dt ? (tx - x0) / dt : 0; x0 = tx;
-      cx = tx; cy = p[1] + y; var tilt = .42 * (1 - fly) + Math.max(-.75, Math.min(.75, vx / 330)) * fly;
-      draw(Math.min(150, p[2]) * (1 + .3 * q), tilt, a, .84 + .16 * Math.sin(clock * 1.3), .3 * Math.cos(flap) * fly);
+      cx = tx; cy = p[1] + y; var tilt = -.62 * (1 - fly) + Math.max(-.75, Math.min(.75, vx / 330)) * fly;
+      draw(p[2] * (1 + .5 * q), tilt, a, .84 + .16 * Math.sin(clock * 1.3), .3 * Math.cos(flap) * fly);
       el.style.transform = 'translate3d(' + (cx - S / 2).toFixed(1) + 'px,' + (cy - S / 2).toFixed(1) + 'px,0)';
     }
   };
