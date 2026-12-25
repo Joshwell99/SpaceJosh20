@@ -107,7 +107,7 @@ SJ.Meadow = function (small) {
       ' h*=mix(1.18,1.,uMix)*(1.-.35*smoothstep(.72,1.,r)*uWarp);',
       ' if(cover<1.){ vec3 g=texture2D(uPlain,uC+d*(.6+.2*r*r)).rgb*1.35; h=mix(g,h,cover); }',
       ' h+=vec3(1.,.62,.24)*exp(-pow((q-ro)*9.,2.))*.75*step(.001,uOpen)*(1.-smoothstep(.75,1.,uOpen));',
-      ' float edge=smoothstep(.8,1.,r)*uWarp; h=mix(h,vec3(1.,.62,.36),edge*.4);',
+      ' float edge=smoothstep(.8,1.,r)*uWarp; h=mix(h,mix(vec3(1.,.62,.36),vec3(.42,.4,1.),uOpen),edge*.38);',
       ' float gl=smoothstep(.09,0.,abs(vP.x*.7+vP.y-.72+.12*vP.x*vP.x))*.26+smoothstep(.03,0.,abs(vP.x*.7+vP.y-.95))*.22; gl*=uWarp*smoothstep(1.,.9,r);',
       ' float z=uM-'+RUNS.toFixed(2)+'; float sh=0.; if(z>0.){ float w=z*1.9-1.3; sh=exp(-pow((vP.x*.8-vP.y*.35-w)*5.,2.))*.4+exp(-z*2.6)*.16*smoothstep(.3,1.,r); sh*=uMA*(1.-smoothstep(1.4,2.,z)); }',
       ' gl_FragColor=vec4(h+vec3(1.,.8,.62)*gl+vec3(1.,.66,.28)*sh, 1.); }'].join('\n')
@@ -149,7 +149,7 @@ SJ.Meadow = function (small) {
       ' vec3 c=mix(base,tip,pow(vY,1.35)); vec3 v=normalize(vW-cameraPosition);',
       ' float back=pow(max(dot(v,uSun),0.),3.5); c+=vec3(1.,.46,.12)*back*pow(vY,1.6)*(.45+.4*vR.w);',
       ' c+=vec3(.75,.27,.2)*pow(vY,3.)*.16*abs(dot(vN,uSun));',
-      ' float gl=1./(1.+7.*dot(vW-uC,vW-uC)); c+=vec3(.1,.95,.75)*gl*.42*uOpen*(.3+vY);',   // the hole lights the grass around it
+      ' float gl=1./(1.+7.*dot(vW-uC,vW-uC)); c+=vec3(.3,.42,1.)*gl*.5*uOpen*(.3+vY);',   // the hole lights the grass around it
       ' c=hz(c,length(vW.xz-vec2(0.,6.)));',
       ' if(uM>=0.){ float d=max(5.7-vW.z,4.65), L=log(d/4.65)/log(76./4.65); if(L<=1.&&vW.z<1.15){ float q=(vW.x-pathX(d,L))/(.05+d*.014); float al=alive(uM-RUNS*(.3+.7*(1.-L))); c+=vec3(1.,.56,.17)*exp(-q*q)*al*(.12+.5*vY)*.5*uMA; } }'.replace('RUNS', RUNS.toFixed(2)),
       ' gl_FragColor=vec4(c,1.); }'].join('\n')
