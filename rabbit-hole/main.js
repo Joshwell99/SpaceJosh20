@@ -122,6 +122,36 @@
   canvas.addEventListener('click', function () { pick(s); if (overSpider >= 0) { hole.spiders[overSpider].goal = 9; return; } if (at === -1) { goTo(0); return; } if (hovered < 0) return; if (hovered === P.length - 1) goTo(CONNECT); else $('go-' + hovered).click(); });
   if (location.hash === '#connect') s = at = CONNECT;
 
+  /* the memory. Falling through the glass is the press of an old camera's shutter; from there on the picture is film: faded, grainier, drifting
+     very slightly in the gate, with a speck of dust now and then. The words stay perfectly still, so you are here, looking at then. */
+  var memory = (function () {
+    var film = $('film'), grain = $('grain'), flash = $('flash'), blade = $('blade'), c = $('dust'), g = c.getContext('2d'), p = 0, was = null, clock = 0, snap = -1, wx = 0, wy = 0, next = 2, bits = [], clean = true, seen = -1;
+    function fit() { c.width = Math.round(innerWidth * .75); c.height = Math.round(innerHeight * .75); } fit(); addEventListener('resize', fit);
+    function speck() {
+      var hair = Math.random() < .22, n = hair ? 1 : 1 + (Math.random() * 3 | 0); bits = [];
+      while (n--) bits.push({ x: Math.random() * c.width, y: Math.random() * c.height, r: .6 + Math.random() * 1.5, a: Math.random() * 6.28, hair: hair, light: Math.random() < .6, life: hair ? 3 : 1 + (Math.random() * 2 | 0) });
+    }
+    function dust() {
+      if (!bits.length) { if (!clean) { g.clearRect(0, 0, c.width, c.height); clean = true; } return; }
+      g.clearRect(0, 0, c.width, c.height); clean = false;
+      bits.forEach(function (b) {
+        g.strokeStyle = g.fillStyle = b.light ? 'rgba(255,240,214,.5)' : 'rgba(14,6,12,.5)'; g.save(); g.translate(b.x + (Math.random() - .5) * 2, b.y + (Math.random() - .5) * 2); g.rotate(b.a);
+        if (b.hair) { g.lineWidth = .8; g.beginPath(); g.moveTo(-17, 0); g.bezierCurveTo(-6, -11, 5, 9, 18, -5); g.stroke(); } else { g.beginPath(); g.ellipse(0, 0, b.r * 1.5, b.r, 0, 0, 7); g.fill(); }
+        g.restore(); b.life--;
+      }); bits = bits.filter(function (b) { return b.life > 0; });
+    }
+    return function (dt, s) {
+      var want = s < 0 ? 0 : s < .9 ? .3 * clamp(s * 6 + (s > -.01 ? .6 : 0)) : s < CONNECT - 1 ? 1 : 1 - .75 * clamp(s - CONNECT + 1);  // the letter at the end brings you back to today
+      p += (want - p) * (dt > 0 ? Math.min(1, dt * 2.2) : 1); if (Math.abs(p - seen) > .004) { seen = p; film.style.setProperty('--past', p.toFixed(3)); grain.style.opacity = (.06 + .035 * p).toFixed(3); }
+      if (reduce) return;
+      if (was !== null && was < 1 && s >= 1 && s - was < .5) { snap = 0; SJSound.shutter(); } was = s;
+      if (snap >= 0) { snap += dt; blade.style.opacity = snap < .05 ? snap / .05 * .85 : Math.max(0, .85 * (1 - (snap - .05) / .09)); flash.style.opacity = snap < .07 ? 0 : (.62 * Math.pow(Math.max(0, 1 - (snap - .07) / 1.25), 2.4)).toFixed(3); if (snap > 1.4) { snap = -1; blade.style.opacity = flash.style.opacity = 0; } }
+      clock += dt; if (clock < 1 / 12) return; clock = 0;  // old film changes twelve times a second, not sixty
+      wx += (Math.random() - .5) * .9 - wx * .22; wy += (Math.random() - .5) * 1.1 - wy * .22; var k = p > .5 ? (p - .5) * 2 : 0; canvas.style.transform = k ? 'translate(' + (wx * k).toFixed(2) + 'px,' + (wy * k).toFixed(2) + 'px) scale(' + (1 + .012 * k).toFixed(4) + ')' : '';
+      next -= 1 / 12; if (next < 0 && p > .6) { next = 1.6 + Math.random() * 3.6; speck(); } dust();
+    };
+  })();
+
   var shown = -9, time = 0, invite = 0, written = false;  // written: the last letter has landed
   // invite: the words in the sky, once the rabbit hole has opened in the glass; then they stay
   function clamp(x) { return Math.min(1, Math.max(0, x)); }
@@ -144,7 +174,7 @@
      var f = clamp(1 - up * 3.2) * invite * invite * (3 - 2 * invite); $('fall').style.opacity = f; $('fall').style.visibility = f > .01 ? '' : 'hidden'; $('down').classList.toggle('on', above() && up > .97); $('further').classList.toggle('on', ground() && invite >= 1 && (written || !lit) && s < .02 && !up);
     $('sound').classList.toggle('wait', up > .3 && !SJSound.playing()); fly.tick(dt, above() && up > .45, s);
     $('leak').style.opacity = (.75 + .25 * (1 - clamp((s - .6) / .5))) * (1 - .85 * up);
-    SJSound.depth(clamp((s - .15) / 1.0));
+    SJSound.depth(clamp((s - .15) / 1.0)); memory(dt, s);
     var at = Math.round(pos), now = s < 1.2 ? (s < .3 ? 0 : -1) : Math.abs(pos - at) < .2 ? at : -1;
     if (s >= 1.2 && s < 2) now = s > 1.8 ? 2 : -1;
     if (now !== shown) {
