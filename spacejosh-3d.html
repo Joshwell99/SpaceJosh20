@@ -1,0 +1,587 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SpaceJosh 3D</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=Unbounded:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root {
+  /* Layout idea: a fixed 3D flight through the nebula; scrolling moves the camera
+     chapter by chapter through each portal, pear.no-style chapters on top. */
+  --void: #04030a;
+  --ink: #f4f1ff;
+  --ink-soft: #c9c3e6;
+  --aura: #2ff5c8;
+  --panel: rgba(8, 6, 20, 0.62);
+  --font-display: "Unbounded", "Trebuchet MS", "Segoe UI", sans-serif;
+  --font-hand: "Caveat", "Segoe Print", "Comic Sans MS", cursive;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--void); color: var(--ink); font-family: var(--font-display); -webkit-font-smoothing: antialiased; }
+body { overflow-x: hidden; }
+
+#scene { position: fixed; inset: 0; width: 100%; height: 100%; display: block; z-index: 0; cursor: default; }
+#scene.pointer { cursor: pointer; }
+.track { position: relative; z-index: -1; pointer-events: none; }
+
+/* ---------- Chapter nav ---------- */
+.nav {
+  position: fixed; top: 0; left: 0; right: 0; z-index: 5;
+  display: flex; align-items: center; gap: 18px;
+  padding: 16px clamp(16px, 3vw, 32px);
+  background: linear-gradient(rgba(4,3,10,0.75), rgba(4,3,10,0));
+}
+.mark {
+  font-weight: 800; font-size: 0.9rem; letter-spacing: 0.04em;
+  color: var(--ink); text-decoration: none; white-space: nowrap;
+}
+.mark span { color: var(--aura); }
+.chapters { display: flex; gap: 4px; margin-left: auto; list-style: none; padding: 0; margin-top: 0; margin-bottom: 0; }
+.chapters a {
+  display: flex; align-items: baseline; gap: 6px;
+  padding: 6px 10px; border-radius: 999px;
+  color: var(--ink-soft); text-decoration: none;
+  font-size: 0.68rem; letter-spacing: 0.04em; white-space: nowrap;
+  transition: color 0.25s, background 0.25s;
+}
+.chapters a i { font-family: var(--font-hand); font-style: normal; font-weight: 700; font-size: 1.05rem; letter-spacing: 0; }
+.chapters a:hover { color: var(--ink); }
+.chapters a.on { color: var(--void); background: var(--ink); }
+.chapters a:focus-visible { outline: 2px solid var(--aura); outline-offset: 2px; }
+
+/* ---------- Hero overlay ---------- */
+.hero {
+  position: fixed; z-index: 3; left: clamp(20px, 7vw, 110px); top: 50%;
+  transform: translateY(-50%);
+  max-width: 560px; pointer-events: none;
+}
+.hero > * { pointer-events: auto; }
+.kicker {
+  font-size: 0.7rem; letter-spacing: 0.18em; text-transform: uppercase;
+  color: var(--ink-soft); margin: 0 0 14px;
+}
+.hero h1 {
+  margin: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 6px;
+  font-weight: 600; font-size: clamp(2.3rem, 6.4vw, 4.6rem); line-height: 1.05;
+  text-shadow: 0 2px 24px rgba(4,3,10,0.9);
+}
+.hero h1 .l1, .hero h1 .l2 { display: inline-block; white-space: nowrap; }
+.hero h1 .l2 {
+  font-size: 0.42em; font-weight: 400; color: var(--aura);
+  text-decoration: underline; text-decoration-color: rgba(47,245,200,0.45); text-underline-offset: 0.3em;
+}
+.hero h1 .l2:hover { color: var(--ink); }
+.hero h1 .l2:focus-visible { outline: 2px solid var(--aura); outline-offset: 4px; }
+.hero .sub {
+  margin: 14px 0 0; font-family: var(--font-hand); font-weight: 700;
+  font-size: clamp(1.8rem, 4vw, 2.6rem); color: var(--ink-soft);
+  text-shadow: 0 2px 14px rgba(4,3,10,0.95);
+}
+.hint {
+  position: fixed; z-index: 3; left: 50%; bottom: 26px; transform: translateX(-50%);
+  font-family: var(--font-hand); font-weight: 700; font-size: 1.5rem; color: var(--ink-soft);
+  display: flex; flex-direction: column; align-items: center; gap: 2px; pointer-events: none;
+}
+.hint b { display: block; width: 2px; height: 34px; background: linear-gradient(var(--ink-soft), transparent); animation: drip 1.8s ease-in-out infinite; transform-origin: top; }
+@keyframes drip { 0% { transform: scaleY(0); opacity: 1; } 70% { transform: scaleY(1); opacity: 1; } 100% { transform: scaleY(1); opacity: 0; } }
+
+@keyframes slideIn { from { transform: translateX(-110vw); opacity: 0; } to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: no-preference) {
+  .intro .hero .kicker { animation: slideIn 0.9s cubic-bezier(.2,.8,.2,1) 0.2s both; }
+  .intro .hero h1 { animation: slideIn 0.9s cubic-bezier(.2,.8,.2,1) 0.35s both; }
+  .intro .hero .sub { animation: slideIn 0.9s cubic-bezier(.2,.8,.2,1) 0.5s both; }
+}
+
+/* ---------- Portal chapter cards ---------- */
+.card {
+  position: fixed; z-index: 3; bottom: clamp(24px, 8vh, 80px);
+  width: min(460px, calc(100vw - 32px));
+  opacity: 0; visibility: hidden;
+  transform: translateY(18px);
+  transition: opacity 0.4s, transform 0.5s cubic-bezier(.2,.8,.2,1), visibility 0.4s;
+}
+.card.right { right: clamp(16px, 7vw, 110px); }
+.card.left { left: clamp(16px, 7vw, 110px); }
+.card.center { left: 50%; margin-left: max(-230px, calc(-50vw + 16px)); text-align: center; }
+.card.on { opacity: 1; visibility: visible; transform: none; }
+.card .kicker { margin-bottom: 8px; }
+.card .kicker em { font-style: normal; color: var(--c); }
+.card h2 {
+  margin: 0; font-family: var(--font-hand); font-weight: 700;
+  font-size: clamp(2.5rem, 6vw, 4.2rem); line-height: 1;
+  text-wrap: balance;
+  text-shadow: 0 0 26px var(--c), 0 2px 12px rgba(4,3,10,1);
+}
+.card h2.shout { font-family: var(--font-display); font-weight: 800; font-size: clamp(2rem, 5vw, 3.2rem); letter-spacing: 0.04em; }
+.go {
+  display: inline-flex; align-items: center; gap: 10px; margin-top: 20px;
+  padding: 12px 20px; border-radius: 999px;
+  font: 600 0.78rem var(--font-display); letter-spacing: 0.06em; text-transform: uppercase;
+  color: var(--void); background: var(--c); text-decoration: none;
+  box-shadow: 0 0 24px var(--c);
+  transition: transform 0.2s, box-shadow 0.2s;
+}
+.go:hover { transform: translateY(-2px); box-shadow: 0 0 40px var(--c); }
+.go:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
+
+/* ---------- Connect ---------- */
+.connect {
+  position: fixed; z-index: 4; inset: 0;
+  display: grid; place-items: center; padding: 80px 16px 24px;
+  background: radial-gradient(circle at 50% 50%, rgba(255,255,255,0.18), rgba(4,3,10,0.55) 60%);
+  opacity: 0; visibility: hidden; transition: opacity 0.35s, visibility 0.35s;
+}
+.connect.on { opacity: 1; visibility: visible; }
+.connect .box {
+  max-width: 640px; width: 100%;
+  padding: clamp(24px, 5vw, 44px);
+  background: var(--panel);
+  border: 1px solid rgba(255,255,255,0.55); border-radius: 28px;
+  box-shadow: 0 0 40px rgba(255,255,255,0.3), inset 0 0 40px rgba(255,255,255,0.05);
+  backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+}
+.connect h2 { margin: 0 0 14px; font-weight: 800; font-size: clamp(1.6rem, 5vw, 2.4rem); letter-spacing: 0.03em; text-shadow: 0 0 22px rgba(255,255,255,0.7); }
+.connect p { margin: 0; font-family: var(--font-hand); font-weight: 600; font-size: 1.6rem; line-height: 1.3; }
+.connect p a { color: var(--aura); text-underline-offset: 3px; }
+.details { list-style: none; margin: 26px 0 0; padding: 0; display: grid; gap: 12px; }
+.details li {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px;
+  padding: 14px 16px; border: 1px solid rgba(255,255,255,0.18); border-radius: 16px; background: rgba(255,255,255,0.05);
+}
+.details .k { flex: none; width: 5.6em; font-size: 0.68rem; letter-spacing: 0.14em; text-transform: uppercase; color: var(--ink-soft); }
+.details a { flex: 1 1 200px; min-width: 0; color: var(--ink); font-size: 0.88rem; overflow-wrap: anywhere; text-underline-offset: 4px; }
+.details a:hover { color: var(--aura); }
+.copy { flex: none; font: 600 0.7rem var(--font-display); letter-spacing: 0.08em; text-transform: uppercase; color: var(--void); background: var(--ink); border: 0; border-radius: 999px; padding: 8px 14px; cursor: pointer; }
+.copy:hover { background: var(--aura); }
+.again { display: inline-block; margin-top: 22px; font-family: var(--font-hand); font-weight: 700; font-size: 1.4rem; color: var(--ink-soft); background: none; border: 0; cursor: pointer; padding: 0; }
+.again:hover { color: var(--ink); }
+.copy:focus-visible, .again:focus-visible, .connect a:focus-visible { outline: 2px solid var(--aura); outline-offset: 3px; }
+
+.nogl { position: fixed; inset: 0; display: none; place-items: center; text-align: center; padding: 24px; z-index: 9; background: var(--void) url("nebula.jpg") center / cover; }
+.nogl.show { display: grid; }
+.nogl p { font-family: var(--font-hand); font-size: 1.8rem; }
+.nogl a { color: var(--aura); }
+
+@media (max-width: 760px) {
+  .chapters a i { display: none; }
+  .chapters a { padding: 6px 8px; }
+  .hero { left: 20px; right: 20px; top: auto; bottom: 18vh; transform: none; }
+  .card.left, .card.right, .card.center { left: 16px; right: 16px; margin-left: 0; width: auto; text-align: left; }
+  .hint { display: none; }
+}
+@media (max-width: 420px) {
+  .mark { display: none; }
+  .chapters { margin: 0 auto; }
+}
+</style>
+</head>
+<body class="intro">
+<canvas id="scene" aria-label="A 3D flight through the Tarantula Nebula past six glowing portals"></canvas>
+
+<nav class="nav" aria-label="Chapters">
+  <a class="mark" href="#" data-go="0">Space<span>Josh</span></a>
+  <ol class="chapters" id="chapters"></ol>
+</nav>
+
+<section class="hero" id="hero">
+  <p class="kicker">Ch. 1 &middot; Hello from Sydney</p>
+  <h1><span class="l1">PhD Student</span><a class="l2" href="https://www.seti.org/people/joshua-bardwell/" target="_blank" rel="noopener">SETI Educational Affiliate</a></h1>
+  <p class="sub">I make cool things for science...</p>
+</section>
+<div class="hint" id="hint" aria-hidden="true">scroll to fly<b></b></div>
+
+<div id="cards"></div>
+
+<section class="connect" id="connect" aria-label="Let's connect">
+  <div class="box">
+    <h2>LET'S CONNECT!</h2>
+    <p>Wanna book me for a <a href="https://share.google/xzhlQqOhj2WOmbXh7" target="_blank" rel="noopener">stargazing event</a>? Speaking gig? Video collab? Or just wanna say heyyyyyy? I'm here for it! Just shoot me an email or DM on LinkedIn (or Insta). TTYS!</p>
+    <ul class="details">
+      <li><span class="k">Email</span><a href="mailto:josh.bardwell99@gmail.com">josh.bardwell99@gmail.com</a><button class="copy" id="copy-email" type="button">Copy</button></li>
+      <li><span class="k">LinkedIn</span><a href="https://www.linkedin.com/in/joshua-bardwell/" target="_blank" rel="noopener">linkedin.com/in/joshua-bardwell</a></li>
+      <li><span class="k">Insta</span><a href="https://www.instagram.com/spacejosh20/" target="_blank" rel="noopener">@spacejosh20</a></li>
+    </ul>
+    <button class="again" id="again" type="button">&larr; fly back to the start</button>
+  </div>
+</section>
+
+<div class="track" id="track" aria-hidden="true"></div>
+
+<div class="nogl" id="nogl"><p>Your browser can't draw the 3D flight.<br>The <a href="flat.html">flat version</a> has everything.</p></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+(function () {
+  var PORTALS = [
+    { ch: 'Ch. 2', nav: 'Insta',   kicker: '@spacejosh20',            title: 'Personal Instagram',              href: 'https://www.instagram.com/spacejosh20/',       c1: '#a855f7', c2: '#e879f9', size: 1.3, icon: '\u{1F4F1}', pos: [-5.5, 0.6] },
+    { ch: 'Ch. 3', nav: 'Cosmos',  kicker: '@cosmic_ambassadors',     title: 'I also co-made this instagram...', href: 'https://www.instagram.com/cosmic_ambassadors/', c1: '#ff5fb7', c2: '#c94bff', size: 0.85, icon: '\u{1F9D1}‍\u{1F680}', pos: [5, -0.8] },
+    { ch: 'Ch. 4', nav: 'Steven',  kicker: 'spacepenguin.lovable.app', title: 'My pet space penguin... Steven!',   href: 'https://spacepenguin.lovable.app/',          c1: '#3dff8f', c2: '#19e6c3', size: 1.15, icon: 'steven', pos: [-5, 1] },
+    { ch: 'Ch. 5', nav: 'Words',   kicker: 'Substack',                title: 'Substack if u prefer written stuff', href: 'https://spacejosh20.substack.com/',         c1: '#ff9a2e', c2: '#ffd23d', size: 1.0, icon: '\u{1F48C}', pos: [5.5, -0.4] },
+    { ch: 'Ch. 6', nav: 'Swag',    kicker: 'StupidSpaceStuff on Etsy', title: 'and ofc gotta love making swag!',   href: 'https://www.etsy.com/shop/StupidSpaceStuff', c1: '#6fd6ff', c2: '#5a8dff', size: 1.0, icon: '\u{1F455}', pos: [-5, 0.8] },
+    { ch: 'Ch. 7', nav: 'Connect', kicker: 'Contact',                 title: "LET'S CONNECT!",                  href: '#connect',                                   c1: '#ffffff', c2: '#dfe8ff', size: 1.25, icon: '\u{1F91D}', pos: [0, 0] }
+  ];
+  var GAP = 38;
+  var STOPS = PORTALS.length + 2; // hero, 6 portals, inside the white portal
+
+  /* ---------- Build DOM: nav + cards ---------- */
+  var chapters = document.getElementById('chapters');
+  var navItems = [['Ch. 1', 'Hello']].concat(PORTALS.map(function (p) { return [p.ch, p.nav]; }));
+  navItems.forEach(function (n, i) {
+    var li = document.createElement('li');
+    var a = document.createElement('a');
+    a.href = i === 6 ? '#connect' : '#';
+    a.dataset.go = i === 6 ? STOPS - 1 : i;
+    a.innerHTML = n[0].replace('Ch. ', '') + ' <i>' + n[1] + '</i>';
+    a.setAttribute('aria-label', n[0] + ' ' + n[1]);
+    li.appendChild(a); chapters.appendChild(li);
+  });
+  var navLinks = Array.prototype.slice.call(chapters.querySelectorAll('a'));
+
+  var cardsEl = document.getElementById('cards');
+  var cards = PORTALS.map(function (p, i) {
+    var side = p.pos[0] < 0 ? 'right' : p.pos[0] > 0 ? 'left' : 'center';
+    var el = document.createElement('section');
+    el.className = 'card ' + side;
+    el.style.setProperty('--c', p.c1);
+    var last = i === PORTALS.length - 1;
+    el.innerHTML =
+      '<p class="kicker">' + p.ch + ' &middot; <em>' + p.kicker + '</em></p>' +
+      '<h2' + (last ? ' class="shout"' : '') + '>' + p.title + '</h2>' +
+      (last
+        ? '<a class="go" id="go-' + i + '" href="#connect" data-go="' + (STOPS - 1) + '">Step inside &darr;</a>'
+        : '<a class="go" id="go-' + i + '" href="' + p.href + '" target="_blank" rel="noopener">Step through the portal &#8599;</a>');
+    cardsEl.appendChild(el);
+    return el;
+  });
+
+  var hero = document.getElementById('hero');
+  var hint = document.getElementById('hint');
+  var connect = document.getElementById('connect');
+  var track = document.getElementById('track');
+  track.style.height = ((STOPS - 1) * 120 + 100) + 'vh';
+  setTimeout(function () { document.body.classList.remove('intro'); }, 2000);
+
+  /* SETI line matches the width of "PhD Student" */
+  var l1 = hero.querySelector('.l1'), l2 = hero.querySelector('.l2');
+  function fitTitle() {
+    l2.style.fontSize = '';
+    if (l1.offsetWidth && l2.offsetWidth) l2.style.fontSize = (parseFloat(getComputedStyle(l2).fontSize) * l1.offsetWidth / l2.offsetWidth) + 'px';
+  }
+  fitTitle();
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitTitle);
+
+  /* ---------- Scroll helpers ---------- */
+  function maxScroll() { return Math.max(1, document.documentElement.scrollHeight - window.innerHeight); }
+  function goTo(stop) { window.scrollTo(0, stop / (STOPS - 1) * maxScroll()); }
+  document.addEventListener('click', function (e) {
+    var a = e.target.closest && e.target.closest('[data-go]');
+    if (!a) return;
+    e.preventDefault();
+    goTo(+a.dataset.go);
+  });
+  document.getElementById('again').addEventListener('click', function () { goTo(0); });
+  var copyBtn = document.getElementById('copy-email');
+  copyBtn.addEventListener('click', function () {
+    var done = function (t) { copyBtn.textContent = t; setTimeout(function () { copyBtn.textContent = 'Copy'; }, 1600); };
+    try { navigator.clipboard.writeText('josh.bardwell99@gmail.com').then(function () { done('Copied!'); }, function () { done('Select it'); }); }
+    catch (err) { done('Select it'); }
+  });
+
+  /* ---------- Three.js scene ---------- */
+  var canvas = document.getElementById('scene');
+  var renderer;
+  try {
+    if (!window.THREE) throw new Error('no three');
+    renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: true, alpha: false });
+  } catch (err) {
+    document.getElementById('nogl').classList.add('show');
+    return;
+  }
+  var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var DPR = Math.min(window.devicePixelRatio || 1, 2);
+  renderer.setPixelRatio(DPR);
+  renderer.setClearColor(0x04030a, 1);
+
+  var scene = new THREE.Scene();
+  var camera = new THREE.PerspectiveCamera(60, 1, 0.1, 2000);
+  var loader = new THREE.TextureLoader();
+
+  function canvasTex(size, draw) {
+    var c = document.createElement('canvas'); c.width = c.height = size;
+    draw(c.getContext('2d'), size);
+    return new THREE.CanvasTexture(c);
+  }
+  var glowTex = canvasTex(128, function (g, s) {
+    var gr = g.createRadialGradient(s / 2, s / 2, 0, s / 2, s / 2, s / 2);
+    gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.25, 'rgba(255,255,255,0.45)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = gr; g.fillRect(0, 0, s, s);
+  });
+
+  /* Nebula backdrop: a huge plane far ahead that we slowly fly toward */
+  var lastZ = -PORTALS.length * GAP;
+  var neb = new THREE.Mesh(
+    new THREE.PlaneGeometry(1000, 970),
+    new THREE.MeshBasicMaterial({ color: 0x9a96b0, depthWrite: false })
+  );
+  neb.position.set(0, 0, lastZ - 330);
+  scene.add(neb);
+  loader.load('nebula.jpg', function (t) { neb.material.map = t; neb.material.color.set(0xb4b0c8); neb.material.needsUpdate = true; });
+
+  /* Starfield */
+  (function () {
+    var n = 5000, pos = new Float32Array(n * 3), col = new Float32Array(n * 3);
+    var tints = [[1, 1, 1], [0.7, 0.75, 1], [1, 0.85, 0.7], [0.75, 0.6, 1]];
+    for (var i = 0; i < n; i++) {
+      pos[i * 3] = (Math.random() - 0.5) * 320;
+      pos[i * 3 + 1] = (Math.random() - 0.5) * 220;
+      pos[i * 3 + 2] = 40 - Math.random() * (GAP * PORTALS.length + 300);
+      var t = tints[(Math.random() * tints.length) | 0], b = 0.4 + Math.random() * 0.6;
+      col[i * 3] = t[0] * b; col[i * 3 + 1] = t[1] * b; col[i * 3 + 2] = t[2] * b;
+    }
+    var g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    scene.add(new THREE.Points(g, new THREE.PointsMaterial({
+      size: 0.55, map: glowTex, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending
+    })));
+  })();
+
+  /* Hero headshot */
+  var heroGroup = new THREE.Group();
+  scene.add(heroGroup);
+  var heroGlow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: 0x2ff5c8, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.8 }));
+  heroGlow.scale.set(11, 11, 1);
+  heroGroup.add(heroGlow);
+  var headSprite = new THREE.Sprite(new THREE.SpriteMaterial({ color: 0x111111, transparent: true }));
+  headSprite.scale.set(5.6, 5.6, 1);
+  heroGroup.add(headSprite);
+  var headImg = new Image();
+  headImg.onload = function () {
+    var t = canvasTex(512, function (g, s) {
+      var r = s / 2 - 14;
+      g.save(); g.beginPath(); g.arc(s / 2, s / 2, r, 0, Math.PI * 2); g.clip();
+      var sw = headImg.width, sy = (headImg.height - sw) * 0.3;
+      g.drawImage(headImg, 0, sy, sw, sw, s / 2 - r, s / 2 - r, r * 2, r * 2);
+      g.restore();
+      g.lineWidth = 12; g.strokeStyle = '#2ff5c8'; g.beginPath(); g.arc(s / 2, s / 2, r, 0, Math.PI * 2); g.stroke();
+    });
+    headSprite.material.map = t; headSprite.material.color.set(0xffffff); headSprite.material.needsUpdate = true;
+  };
+  headImg.src = 'headshot.jpg';
+
+  /* Portals */
+  var vert = [
+    'uniform float uTime; uniform float uScale; uniform float uBoost; uniform float uPR;',
+    'attribute float aAngle; attribute float aRadius; attribute float aSpeed; attribute float aOffset; attribute float aMix; attribute float aSize;',
+    'varying float vAlpha; varying float vMix;',
+    'void main(){',
+    '  float life = fract(aOffset + uTime * 0.07 * aSpeed * uBoost);',
+    '  float r = aRadius * mix(1.0, 0.36, life);',
+    '  float a = aAngle + life * 9.0 + uTime * 0.3 * uBoost;',
+    '  vec3 p = vec3(cos(a) * r, sin(a) * r, -life * 0.8) * uScale * 4.0;',
+    '  vAlpha = pow(sin(3.14159 * life), 0.8); vMix = aMix;',
+    '  vec4 mv = modelViewMatrix * vec4(p, 1.0);',
+    '  gl_PointSize = aSize * uPR * 70.0 / -mv.z;',
+    '  gl_Position = projectionMatrix * mv;',
+    '}'
+  ].join('\n');
+  var frag = [
+    'uniform vec3 uC1; uniform vec3 uC2; uniform float uFade;',
+    'varying float vAlpha; varying float vMix;',
+    'void main(){',
+    '  float d = length(gl_PointCoord - 0.5); if (d > 0.5) discard;',
+    '  float s = smoothstep(0.5, 0.0, d);',
+    '  gl_FragColor = vec4(mix(uC1, uC2, vMix) * s * vAlpha * uFade, 1.0);',
+    '}'
+  ].join('\n');
+
+  var hits = [];
+  var portals = PORTALS.map(function (p, i) {
+    var R = p.size * 4;
+    var g = new THREE.Group();
+    g.position.set(p.pos[0], p.pos[1], -(i + 1) * GAP);
+    scene.add(g);
+
+    var glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: new THREE.Color(p.c1), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.55 }));
+    glow.scale.set(R * 3.2, R * 3.2, 1);
+    g.add(glow);
+
+    var holeTex = canvasTex(256, function (c, s) {
+      var gr = c.createRadialGradient(s / 2, s / 2, 0, s / 2, s / 2, s / 2);
+      gr.addColorStop(0, 'rgba(4,3,10,1)'); gr.addColorStop(0.62, 'rgba(4,3,10,1)');
+      gr.addColorStop(0.9, p.c1); gr.addColorStop(1, 'rgba(0,0,0,0)');
+      c.fillStyle = gr; c.fillRect(0, 0, s, s);
+    });
+    var hole = new THREE.Mesh(new THREE.CircleGeometry(R * 0.46, 64), new THREE.MeshBasicMaterial({ map: holeTex, transparent: true, depthWrite: false }));
+    hole.position.z = -R * 0.2;
+    g.add(hole);
+
+    var n = Math.round(1400 + p.size * 900);
+    var geo = new THREE.BufferGeometry();
+    var attrs = { aAngle: [], aRadius: [], aSpeed: [], aOffset: [], aMix: [], aSize: [] };
+    for (var k = 0; k < n; k++) {
+      attrs.aAngle.push(Math.random() * Math.PI * 2);
+      attrs.aRadius.push(0.85 + Math.random() * 0.3);
+      attrs.aSpeed.push(0.6 + Math.random() * 0.9);
+      attrs.aOffset.push(Math.random());
+      attrs.aMix.push(Math.random());
+      attrs.aSize.push(0.5 + Math.random() * 1.3);
+    }
+    geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 3), 3));
+    Object.keys(attrs).forEach(function (key) { geo.setAttribute(key, new THREE.BufferAttribute(new Float32Array(attrs[key]), 1)); });
+    var mat = new THREE.ShaderMaterial({
+      vertexShader: vert, fragmentShader: frag,
+      uniforms: {
+        uTime: { value: 0 }, uScale: { value: p.size }, uBoost: { value: 1 }, uPR: { value: DPR }, uFade: { value: 1.25 },
+        uC1: { value: new THREE.Color(p.c1) }, uC2: { value: new THREE.Color(p.c2) }
+      },
+      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending
+    });
+    var pts = new THREE.Points(geo, mat);
+    pts.frustumCulled = false;
+    g.add(pts);
+
+    var icon = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, depthWrite: false }));
+    if (p.icon === 'steven') {
+      loader.load('steven.png', function (t) { icon.material.map = t; icon.material.needsUpdate = true; });
+      icon.scale.set(R * 0.42 * 0.73, R * 0.42, 1);
+    } else {
+      icon.material.map = canvasTex(256, function (c, s) {
+        c.font = '190px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';
+        c.textAlign = 'center'; c.textBaseline = 'middle';
+        c.fillText(p.icon, s / 2, s / 2 + 12);
+      });
+      icon.scale.set(R * 0.42, R * 0.42, 1);
+    }
+    icon.position.z = 0.3;
+    g.add(icon);
+
+    var hit = new THREE.Mesh(new THREE.CircleGeometry(R * 1.05, 32), new THREE.MeshBasicMaterial({ visible: false }));
+    hit.userData.index = i;
+    g.add(hit); hits.push(hit);
+
+    return { group: g, mat: mat, icon: icon, iconBase: icon.scale.clone(), glow: glow, hover: 0, def: p };
+  });
+
+  /* ---------- Camera path ---------- */
+  var W = [], T = [];
+  function buildPath() {
+    var aspect = window.innerWidth / window.innerHeight;
+    var wide = aspect > 1.05;
+    W.length = 0; T.length = 0;
+    heroGroup.position.set(wide ? 3.4 : 0, wide ? 0 : 2.3, 0);
+    W.push(new THREE.Vector3(0, 0, wide ? 14 : 17));
+    T.push(new THREE.Vector3(0, 0, 0));
+    portals.forEach(function (pt) {
+      var pos = pt.group.position, sx = Math.sign(pos.x), R = pt.def.size * 4;
+      var dist = (wide ? 12 : 15) + R * 0.9;
+      W.push(new THREE.Vector3(pos.x * 0.5, pos.y * 0.6 - (wide ? 0 : 1.5), pos.z + dist));
+      T.push(wide
+        ? new THREE.Vector3(pos.x - sx * R * 0.9, pos.y - (sx === 0 ? R * 0.55 : 0), pos.z)
+        : new THREE.Vector3(pos.x, pos.y - 2.4, pos.z));
+    });
+    var white = portals[portals.length - 1].group.position;
+    W.push(new THREE.Vector3(white.x, white.y, white.z - 1.5));
+    T.push(new THREE.Vector3(white.x, white.y, white.z - 40));
+  }
+
+  function resize() {
+    var w = window.innerWidth, h = window.innerHeight;
+    renderer.setSize(w, h, false);
+    camera.aspect = w / h;
+    camera.fov = w / h < 0.8 ? 72 : 60;
+    camera.updateProjectionMatrix();
+    buildPath();
+    fitTitle();
+  }
+  window.addEventListener('resize', resize);
+  resize();
+
+  /* ---------- Input ---------- */
+  var mouse = new THREE.Vector2(0, 0), ndc = new THREE.Vector2(9, 9), par = new THREE.Vector2(0, 0);
+  var ray = new THREE.Raycaster();
+  var hovered = -1;
+  window.addEventListener('pointermove', function (e) {
+    mouse.set(e.clientX / window.innerWidth * 2 - 1, -(e.clientY / window.innerHeight) * 2 + 1);
+    ndc.copy(mouse);
+  });
+  canvas.addEventListener('click', function () {
+    if (hovered < 0) return;
+    if (hovered === portals.length - 1) { goTo(STOPS - 1); return; }
+    document.getElementById('go-' + hovered).click();
+  });
+  if (location.hash === '#connect') setTimeout(function () { goTo(STOPS - 1); }, 50);
+
+  /* ---------- Loop ---------- */
+  var s = 0, last = performance.now(), time = 0, activeShown = -2;
+  function smooth(e0, e1, x) { var t = Math.min(1, Math.max(0, (x - e0) / (e1 - e0))); return t * t * (3 - 2 * t); }
+  var tmpP = new THREE.Vector3(), tmpT = new THREE.Vector3();
+
+  function frame(now) {
+    var dt = Math.min((now - last) / 1000, 0.05); last = now;
+    time += reduce ? dt * 0.25 : dt;
+
+    var target = (window.scrollY / maxScroll()) * (STOPS - 1);
+    s += (target - s) * (1 - Math.pow(0.002, dt));
+    if (Math.abs(target - s) < 0.0005) s = target;
+
+    var idx = Math.min(Math.floor(s), STOPS - 2), f = s - idx;
+    var e = smooth(0.3, 1, f);
+    tmpP.copy(W[idx]).lerp(W[idx + 1], e);
+    tmpT.copy(T[idx]).lerp(T[idx + 1], e);
+    par.x += (mouse.x - par.x) * 0.05; par.y += (mouse.y - par.y) * 0.05;
+    var parAmt = 1 - smooth(STOPS - 2.4, STOPS - 1.6, s);
+    camera.position.set(tmpP.x + par.x * 0.9 * parAmt, tmpP.y + par.y * 0.5 * parAmt, tmpP.z);
+    camera.lookAt(tmpT);
+    neb.position.x = camera.position.x * 0.6; neb.position.y = camera.position.y * 0.6;
+
+    /* hover */
+    ray.setFromCamera(ndc, camera);
+    var hit = ray.intersectObjects(hits)[0];
+    var h = hit ? hit.object.userData.index : -1;
+    if (h !== hovered) { hovered = h; canvas.classList.toggle('pointer', h >= 0); }
+
+    /* portals */
+    var pos = idx + e;
+    portals.forEach(function (pt, i) {
+      var stop = i + 1, near = Math.max(0, 1 - Math.abs(pos - stop));
+      pt.hover += ((hovered === i ? 1 : 0) - pt.hover) * 0.1;
+      pt.mat.uniforms.uTime.value = time;
+      pt.mat.uniforms.uBoost.value = 1 + pt.hover * 1.8 + near * 0.4;
+      pt.glow.material.opacity = 0.45 + pt.hover * 0.35 + Math.sin(time * 1.6 + i) * 0.06;
+      var bob = reduce ? 0 : Math.sin(time * 1.6 + i * 1.3) * 0.12;
+      pt.icon.position.y = bob * pt.def.size * 2;
+      pt.icon.material.rotation = reduce ? 0 : Math.sin(time * 1.2 + i) * 0.12;
+      var sc = 1 + pt.hover * 0.12;
+      pt.icon.scale.set(pt.iconBase.x * sc, pt.iconBase.y * sc, 1);
+    });
+    heroGlow.material.opacity = 0.65 + Math.sin(time * 1.3) * 0.15;
+    headSprite.position.y = reduce ? 0 : Math.sin(time * 0.9) * 0.12;
+
+    /* overlays */
+    var active = Math.round(pos), dwell = Math.abs(pos - active) < 0.22;
+    var shown = dwell ? active : -1;
+    if (shown !== activeShown) {
+      activeShown = shown;
+      cards.forEach(function (c, i) { c.classList.toggle('on', shown === i + 1); });
+      hero.style.opacity = shown === 0 ? '1' : '0';
+      hero.style.visibility = shown === 0 ? 'visible' : 'hidden';
+      hint.style.opacity = shown === 0 ? '1' : '0';
+      connect.classList.toggle('on', shown === STOPS - 1);
+      var navIdx = shown === STOPS - 1 ? 6 : shown;
+      navLinks.forEach(function (a, i) { a.classList.toggle('on', i === navIdx); });
+    }
+
+    renderer.render(scene, camera);
+    requestAnimationFrame(frame);
+  }
+  hero.style.transition = hint.style.transition = 'opacity 0.4s, visibility 0.4s';
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
