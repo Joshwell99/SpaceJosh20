@@ -48,7 +48,7 @@ SJ.Meadow = function (small) {
   /* sky */
   var sky = new THREE.Mesh(new THREE.SphereGeometry(300, 32, 24), new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false, uniforms: { uTime: U.uTime, uSun: { value: sun } },
-    vertexShader: 'varying vec3 vD; void main(){ vD = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }',
+    vertexShader: 'varying vec3 vD; void main(){ vD = mat3(modelMatrix) * position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }',
     fragmentShader: 'varying vec3 vD; uniform float uTime; uniform vec3 uSun;\n' + SJ.noise + [
       'void main(){ vec3 d = normalize(vD); float h = max(d.y, 0.); float s = max(dot(d,uSun),0.);',
       ' vec3 c = mix(vec3(1.,.5,.2), vec3(.93,.3,.36), smoothstep(0.,.2,h));',
@@ -59,13 +59,19 @@ SJ.Meadow = function (small) {
       ' c = mix(c, mix(vec3(.4,.13,.33), vec3(1.,.56,.34), lit*(.35+.65*pow(s,3.))), cm*.8);',
       ' c += vec3(1.,.55,.22)*pow(s,14.)*.55 + vec3(1.,.8,.5)*pow(s,220.)*.9; c = mix(c, vec3(1.,.95,.78), smoothstep(.99935,.9996,s));',
       ' vec3 sp = d*210.; float st = step(.9965, hash(floor(sp))) * smoothstep(.5,.1,length(fract(sp)-.5)); c += st*smoothstep(.3,.7,h)*(1.-cm)*1.1;',
+      // high overhead it turns to full night: a faint milky way and bigger, coloured, twinkling stars. None of this reaches the sunset view.
+      ' float nt=smoothstep(.5,.86,d.y); if(nt>0.){ vec3 ax=normalize(vec3(.8,.32,.52)); float mb=dot(d,ax); float cloud=fbm(d*5.+3.), dust=fbm(d*11.+9.); float mw=exp(-mb*mb*16.)*smoothstep(.25,.8,cloud+.12);',
+      '  vec3 n=mix(vec3(.05,.045,.17),vec3(.018,.024,.085),smoothstep(.75,1.,d.y)); n+=mix(vec3(.2,.12,.42),vec3(.16,.34,.55),cloud)*mw*(1.05-.95*smoothstep(.42,.68,dust)*exp(-mb*mb*60.))*.72;',
+      '  for(int i=0;i<3;i++){ float f=i==0?46.:i==1?95.:170.; vec3 q=d*f+float(i)*19.+.37; vec3 id=floor(q); float r=hash(id); vec3 o=vec3(hash(id+3.1),hash(id+7.7),hash(id+5.3))*.5+.25; float l=length(fract(q)-o); float on=step(i==0?.972:i==1?.95-.05*mw:.93-.12*mw,r); float tw=.72+.28*sin(uTime*(1.+r*2.)*1.4+r*900.); float k=hash(id+1.7);',
+      '   vec3 sc=mix(vec3(.7,.83,1.),vec3(1.,.86,.68),smoothstep(.6,1.,k)); n+=sc*on*tw*(smoothstep(i==0?.1:i==1?.17:.24,0.,l)*(i==2?.8:1.7)+(i==0?.34*exp(-l*13.)*smoothstep(.45,.2,l):0.)); }',
+      '  c=mix(c,n,nt); }',
       ' float a = atan(d.x,-d.z);',
       ' float hill = .05 + .03*sin(a*3.1+1.) + .018*sin(a*7.3) ; c = mix(c, vec3(.5,.18,.27)*(.75+.5*pow(s,6.)), smoothstep(hill+.003,hill-.003,d.y));',
       ' float tr = .012 + .03*noise(vec3(a*13.,1.,0.)) + .013*noise(vec3(a*60.,4.,0.)) + .006*noise(vec3(a*190.,9.,0.));',
       ' c = mix(c, vec3(.13,.05,.12) + vec3(.35,.13,.05)*pow(s,8.) + vec3(.1,.035,.0)*smoothstep(.02,0.,d.y), smoothstep(tr+.002,tr-.002,d.y));',
       ' gl_FragColor = vec4(c,1.); }'].join('\n')
   }));
-  scene.add(sky);
+  sky.rotation.y = .07; scene.add(sky);
 
   /* ground */
   var haze = 'vec3 hz(vec3 c, float d){ return mix(c, vec3(.24,.09,.12), smoothstep(10.,60.,d)*.96); }';
@@ -173,6 +179,8 @@ SJ.Meadow = function (small) {
     ring.renderOrder = 3; glass.add(ring);
   })();
 
+  var canopy = SJ.Canopy(U, small); scene.add(canopy.group);
+
   /* fireflies and pollen */
   var fn = 150, fp = [], fr = [];
   for (i = 0; i < fn; i++) { fp.push((Math.random() - .5) * 15, .25 + Math.random() * 2.6, 5 - Math.random() * 14); fr.push(Math.random()); }
@@ -255,14 +263,17 @@ SJ.Meadow = function (small) {
     resize: function (w, h) { view.value.set(w, h);
       camera.aspect = w / h; this.wide = w / h > 1; camera.fov = this.wide ? 60 : 72; camera.updateProjectionMatrix();
       if (this.wide) { P0.set(0, 1.62, 5.7); L0.set(0, 1.42, 0); } else { P0.set(0, 1.9, 6.2); L0.set(0, 1.15, 0); }
+      canopy.resize(camera.aspect, camera.fov); camera.position.copy(P0); camera.lookAt(L0); camera.rotateX(SJ.UP); canopy.group.position.copy(P0); canopy.group.quaternion.copy(camera.quaternion);
     },
-    /* t: 0 standing in the grass, 1 at the surface of the lens */
-    update: function (t, time, px, py) {
+    everything: function () { canopy.group.visible = grass.visible = ground.visible = glass.visible = true; },
+    /* t: 0 standing in the grass, 1 at the surface of the lens. up: 1 looking up through the trees, 0 looking ahead */
+    update: function (t, time, px, py, up) {
       U.uTime.value = time; glide(time);
       var e = t * t * (1.9 - .9 * t), k = 1 - e;
       camera.position.set(0, 0, 0).addScaledVector(P0, k * k).addScaledVector(P1, 2 * k * e).addScaledVector(P2, e * e);
       camera.position.x += px * .28 * k; camera.position.y += py * .1 * k + Math.sin(time * .7) * .012 * k;
-      look.copy(L0).lerp(C, Math.min(1, t * 1.7 * (1.6 - .6 * Math.min(1, t * 1.7)))); camera.lookAt(look); camera.updateMatrixWorld();
+      look.copy(L0).lerp(C, Math.min(1, t * 1.7 * (1.6 - .6 * Math.min(1, t * 1.7)))); camera.lookAt(look); if (up) camera.rotateX(up * SJ.UP); camera.updateMatrixWorld();
+      canopy.group.visible = up > .02; glass.visible = up < .6; grass.visible = ground.visible = up < .8;
       var d = camera.position.distanceTo(C), m = lens.material.uniforms;
       proj.copy(C).project(camera); m.uC.value.set(proj.x * .5 + .5, proj.y * .5 + .5);
       m.uZoom.value = Math.min(2.4, .44 * 2 * Math.tan(camera.fov * Math.PI / 360) * Math.min(1, camera.aspect) * d / R);
