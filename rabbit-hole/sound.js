@@ -4,7 +4,7 @@ var SJSound = (function () {
   var btn = document.getElementById('sound'), label = btn.querySelector('span');
   var phone = Math.min(innerWidth, innerHeight) < 600, LOW = phone ? 2800 : 600;  // phone speakers can't play deep sound, so the homepage mix is brighter and louder there
   var heard = false, asked = false, begun = [];
-  var ctx, master, lowpass, synthGain, meadowGain, on = true, depth = 0, loading = false;
+  var ctx, master, lowpass, synthGain, meadowGain, on = true, depth = 0, loading = false, rolling = false, ready = null, unmuted = false;
   // Sound is on by default. Both tracks are fetched and decoded as the page loads, so the first real tap starts them at once.
   var tracks = {};
   function track(url) {
@@ -14,12 +14,12 @@ var SJSound = (function () {
     }).catch(function (e) { delete tracks[url]; throw e; }));
   }
   function load(url, out) {
-    return track(url).then(function (buf) {
+    return track(url).then(function (buf) { return function () {
         // each file has half a second of wrap-around at both ends, so the loop points avoid mp3 padding
         var src = ctx.createBufferSource(); src.buffer = buf; src.loop = true;
         src.loopStart = 0.3; src.loopEnd = 0.3 + (url === 'synth.mp3' ? 24 * 4 * 60 / 82 : 24);
         src.connect(out); src.start(0, 0.3);
-      });
+      }; });
   }
   /* iPhones mute web audio when the phone is on silent, unless the page says it is playing music.
      Newer iOS has a setting for that. Older iOS switches over when an ordinary audio element is playing, so a silent one does the job. */
@@ -33,7 +33,7 @@ var SJSound = (function () {
       for (var i = 0; i < n; i++) b.setUint8(44 + i, 128);
       quiet = new Audio(URL.createObjectURL(new Blob([b.buffer], { type: 'audio/wav' }))); quiet.loop = true; quiet.setAttribute('playsinline', '');
     }
-    var p = quiet.play(); if (p && p.catch) p.catch(function () {});
+    if (!quiet.paused) return; var p = quiet.play(); if (p && p.catch) p.catch(function () {});
   }
   function start() {
     var AC = window.AudioContext || window.webkitAudioContext;
@@ -46,7 +46,7 @@ var SJSound = (function () {
     apply(0.01);
     loading = true;
     Promise.all([load('synth.mp3', lowpass), load('meadow.mp3', meadowGain)])
-      .then(function () { loading = false; paint(); }, function () { loading = false; on = false; label.textContent = 'Sound unavailable'; btn.setAttribute('aria-pressed', 'false'); ctx.onstatechange = null; });
+      .then(function (go) { loading = false; ready = go; paint(); }, function () { loading = false; on = false; label.textContent = 'Sound unavailable'; btn.setAttribute('aria-pressed', 'false'); ctx.onstatechange = null; });
     return true;
   }
   function apply(t) {
@@ -56,25 +56,34 @@ var SJSound = (function () {
     var top = phone ? 0.8 : 0.45; synthGain.gain.setTargetAtTime(top + (0.86 - top) * depth, now, t);
     var wild = phone ? 1.4 : 1; meadowGain.gain.setTargetAtTime(wild + (0.28 - wild) * depth, now, t); // a little film crackle always stays
   }
+  function level(v, secs) {  // a plain ramp from wherever the volume is now
+    var g = master.gain, now = ctx.currentTime, was = g.value; g.cancelScheduledValues(now); g.setValueAtTime(was, now); g.linearRampToValueAtTime(v, now + secs);
+  }
+  function roll() {  // the loops and the volume are only set going once the browser is really running audio; set earlier, some browsers say "running" but stay silent
+    var runs = !!(ctx && ctx.state === 'running'); if (!runs) { unmuted = false; return; }
+    if (ready && !rolling) { rolling = true; ready.forEach(function (go) { go(); }); }
+    if (on && rolling && !unmuted) { unmuted = true; apply(0.01); level(0.8, 0.6); }
+  }
+  function audible() { return !!(on && unmuted && ctx.state === 'running'); }
   function paint() {
+    roll();
     if (on && ctx && ctx.state === 'running' && !heard) { heard = true; begun.forEach(function (f) { f(); }); }
-    var live = !!(on && ctx && ctx.state === 'running'); btn.setAttribute('aria-pressed', live || (on && !asked) ? 'true' : 'false');
-    label.textContent = !on ? 'Sound off' : live || !asked ? 'Sound on' : 'Tap for sound';  // never claims to be on while the browser is holding it back
+    var live = audible(); btn.setAttribute('aria-pressed', live || (on && !asked) ? 'true' : 'false');
+    label.textContent = !on ? 'Sound off' : live || !asked ? 'Sound on' : ctx && ctx.state === 'running' ? 'Sound loading' : 'Tap for sound';  // never claims to be on while the browser is holding it back
   }
   function wake() {  // only works inside a real tap, click or key press
-    if (!on || (ctx && ctx.state === 'running')) return;
-    asMusic(); if (!ctx && !start()) return;
-    ctx.resume().then(paint, paint);
-    master.gain.setTargetAtTime(0.8, ctx.currentTime, 0.25); paint();
+    if (!on) return; asMusic(); if (ctx && ctx.state === 'running') { paint(); return; }
+    if (!ctx && !start()) return;
+    ctx.resume().then(paint, paint); paint();
   }
   function set(v) {
     if (v === on && ctx) return; on = v;
-    if (v) { if (ctx) master.gain.setTargetAtTime(0.8, ctx.currentTime, 0.25); wake(); }
-    else if (ctx) { master.gain.setTargetAtTime(0, ctx.currentTime, 0.15); if (quiet) quiet.pause(); }
+    if (v) wake();
+    else if (ctx) { unmuted = false; level(0, 0.3); if (quiet) quiet.pause(); }
     paint();
   }
   // if nothing is playing yet, the button starts the sound; it only turns it off once it can really be heard
-  btn.addEventListener('click', function () { if (on && !(ctx && ctx.state === 'running')) wake(); else set(!on); });
+  btn.addEventListener('click', function () { if (on && !audible()) wake(); else set(!on); });
   // every kind of press, tap, touch or key tries to start it; each browser accepts different ones
   function elsewhere(ev) { return !(ev.target && btn.contains(ev.target)); }
   ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown'].forEach(function (e) { addEventListener(e, function (ev) { if (elsewhere(ev)) wake(); }, { passive: true, capture: true }); });
@@ -102,7 +111,11 @@ var SJSound = (function () {
   // tells the page whether this browser lets sound start by itself
   function tryAlone(told) {
     function done(v) { asked = true; paint(); told(v); }
-    if (!(window.AudioContext || window.webkitAudioContext)) return done(true); if (IOS) return done(false);
+    if (!(window.AudioContext || window.webkitAudioContext)) return done(true);
+    if (IOS) {  // ask with a throwaway context, so the real one is still created inside a tap where that is needed
+      var P = new (window.AudioContext || window.webkitAudioContext)(), k = 0; P.resume().catch(function () {});
+      (function ask() { if (P.state === 'running' || heard || ++k > 10) { var ok = P.state === 'running'; P.close(); if (ok) wake(); done(ok || heard); } else setTimeout(ask, 60); })(); return;
+    }
     wake(); var n = 0; (function look() { if (heard) done(true); else if (++n > 10) done(false); else setTimeout(look, 60); })();
   }
   paint();
