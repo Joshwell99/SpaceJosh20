@@ -5,19 +5,18 @@ var SJSound = (function () {
   var phone = Math.min(innerWidth, innerHeight) < 600, LOW = phone ? 2800 : 600;  // phone speakers can't play deep sound, so the homepage mix is brighter and louder there
   var heard = false, begun = [];
   var ctx, master, lowpass, synthGain, meadowGain, on = true, depth = 0, loading = false;
-  // Sound is on by default. Browsers stay silent until the first touch, so the files are fetched early and that touch starts them.
-  var files = {};
-  function get(url) { return files[url] || (files[url] = fetch(url).then(function (r) { if (!r.ok) throw 0; return r.arrayBuffer(); }).catch(function (e) { delete files[url]; throw e; })); }
-  addEventListener('load', function () {
-    if (IOS) ['synth.mp3', 'meadow.mp3'].forEach(function (u) { get(u).catch(function () {}); });  // iPhones are most reliable when sound is set up inside the touch itself
-    else try { wake(); } catch (e) {}
-  });  // plays straight away where the browser allows it, and is loaded and waiting where it doesn't
+  // Sound is on by default. Both tracks are fetched and decoded as the page loads, so the first real tap starts them at once.
+  var tracks = {};
+  function track(url) {
+    return tracks[url] || (tracks[url] = fetch(url).then(function (r) { if (!r.ok) throw 0; return r.arrayBuffer(); }).then(function (b) {
+      var O = window.OfflineAudioContext || window.webkitOfflineAudioContext, d = new O(2, 1, 44100);
+      return new Promise(function (ok, no) { d.decodeAudioData(b, ok, no); });
+    }).catch(function (e) { delete tracks[url]; throw e; }));
+  }
   function load(url, out) {
-    return get(url)
-      .then(function (b) { return new Promise(function (ok, no) { ctx.decodeAudioData(b.slice(0), ok, no); }); })
-      .then(function (buf) {
+    return track(url).then(function (buf) {
         // each file has half a second of wrap-around at both ends, so the loop points avoid mp3 padding
-        if (!ctx) return; var src = ctx.createBufferSource(); src.buffer = buf; src.loop = true;
+        var src = ctx.createBufferSource(); src.buffer = buf; src.loop = true;
         src.loopStart = 0.3; src.loopEnd = 0.3 + (url === 'synth.mp3' ? 24 * 4 * 60 / 82 : 24);
         src.connect(out); src.start(0, 0.3);
       });
@@ -66,7 +65,6 @@ var SJSound = (function () {
     if (!on || (ctx && ctx.state === 'running')) return;
     asMusic(); if (!ctx && !start()) return;
     ctx.resume().then(paint, paint);
-    if (IOS && !heard) { var mine = ctx; setTimeout(function () { if (mine === ctx && !heard && ctx.state !== 'running') { ctx.onstatechange = null; try { ctx.close(); } catch (e) {} ctx = null; } }, 700); }
     master.gain.setTargetAtTime(0.8, ctx.currentTime, 0.25); paint();
   }
   function set(v) {
@@ -75,9 +73,12 @@ var SJSound = (function () {
     else if (ctx) { master.gain.setTargetAtTime(0, ctx.currentTime, 0.15); if (quiet) quiet.pause(); }
     paint();
   }
-  btn.addEventListener('click', function () { if (on && heard && ctx.state !== 'running') wake(); else set(!on); });
-  // the first touch anywhere starts it, and a later one brings it back after a call, Siri or app switching
-  ['touchend', 'pointerup', 'click', 'keydown'].forEach(function (e) { addEventListener(e, function (ev) { if (!(ev.target && btn.contains(ev.target))) wake(); }, { passive: true, capture: true }); });
+  // if nothing is playing yet, the button starts the sound; it only turns it off once it can really be heard
+  btn.addEventListener('click', function () { if (on && !(ctx && ctx.state === 'running')) wake(); else set(!on); });
+  // a tap or key starts it (phones don't accept a swipe); after that any touch brings it back, for example after a call
+  function elsewhere(ev) { return !(ev.target && btn.contains(ev.target)); }
+  ['click', 'keydown'].forEach(function (e) { addEventListener(e, function (ev) { if (elsewhere(ev)) wake(); }, { passive: true, capture: true }); });
+  addEventListener('touchend', function (ev) { if (heard && elsewhere(ev)) wake(); }, { passive: true, capture: true });
   document.addEventListener('visibilitychange', function () {
     if (!ctx) return;
     if (document.hidden) { ctx.suspend(); if (quiet) quiet.pause(); } else if (on) { asMusic(); ctx.resume().then(paint, paint); }
@@ -94,6 +95,12 @@ var SJSound = (function () {
     }
   }
   function star() { if (on && ctx && ctx.state === 'running') whoosh(ctx, ctx.destination, ctx.currentTime + .01); }
+  track('synth.mp3').catch(function () {}); track('meadow.mp3').catch(function () {});
+  // tells the page whether this browser lets sound start by itself
+  function tryAlone(done) {
+    if (!(window.AudioContext || window.webkitAudioContext)) return done(true); if (IOS) return done(false);
+    wake(); var n = 0; (function look() { if (heard) done(true); else if (++n > 10) done(false); else setTimeout(look, 60); })();
+  }
   paint();
-  return { star: star, whoosh: whoosh, playing: function () { return !!(on && ctx && ctx.state === 'running'); }, onStart: function (f) { begun.push(f); if (heard) f(); }, on: function () { set(true); }, depth: function (d) { if (Math.abs(d - depth) > 0.004) { depth = d; apply(0.15); } } };
+  return { wake: wake, tryAlone: tryAlone, star: star, whoosh: whoosh, playing: function () { return !!(on && ctx && ctx.state === 'running'); }, onStart: function (f) { begun.push(f); if (heard) f(); }, on: function () { set(true); }, depth: function (d) { if (Math.abs(d - depth) > 0.004) { depth = d; apply(0.15); } } };
 })();
