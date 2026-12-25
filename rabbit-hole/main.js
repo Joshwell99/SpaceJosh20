@@ -144,25 +144,7 @@
     var words = b.querySelectorAll('.word'), dots = words[words.length - 1], hole = words[words.length - 2]; while (dots.firstChild) { dots.firstChild.className = 'dots'; hole.appendChild(dots.firstChild); } dots.remove();  // the dots never drop to a line of their own
   })();
   function openAt(m) { return clamp((m - meadow.RUNS - .1) / 1.9); }  // the hole opens in the glass once the trail has touched it
-  /* the words hang loose on the button; the glass gently draws the nearest ones up, one after another, and lets them go */
-  var rest = null, pulled = [];
-  function measure() {
-    letters.forEach(function (l) { l.style.transform = ''; }); rest = letters.map(function (l) { var r = l.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; });
-    var low = meadow.rim().low, near = rest.map(function (p, i) { return [Math.hypot((p[0] - low[0]) * .8, p[1] - low[1]), i]; }).sort(function (a, b) { return a[0] - b[0]; }); pulled = [];
-    near.forEach(function (n) { if (pulled.length < 3 && pulled.every(function (j) { return Math.abs(j - n[1]) > 2; })) pulled.push(n[1]); });
-  }
-  addEventListener('resize', function () { rest = null; });
-  function drift(amount) {
-    if (!rest) measure(); var g = meadow.rim(), c = g.centre;
-    letters.forEach(function (l, i) {
-      var p = rest[i], dx = c[0] - p[0], dy = c[1] - p[1], len = Math.hypot(dx, dy) || 1, gap = Math.max(12, p[1] - g.low[1]), k = pulled.indexOf(i), t = time;
-      var x = Math.sin(t * .9 + i * 1.7) * 1.1, y = Math.sin(t * 1.15 + i * 2.3) * 1.7, a = Math.sin(t * .8 + i * 1.3) * 2.6, tug = 2.2 * (1 + Math.sin(t * .9)) * Math.exp(-Math.abs(dx) / 90), e = 0;
-      if (k >= 0) { var q = (t / 7.5 + k / 3) % 1; e = Math.pow(Math.sin(Math.PI * Math.pow(q, 1.35)), 4); tug += e * Math.min(30, gap * .5 + 8); }
-      x += dx / len * tug; y += dy / len * tug; a += e * (dx > 0 ? 9 : -9);
-      l.style.transform = 'translate(' + (x * amount).toFixed(2) + 'px,' + (y * amount).toFixed(2) + 'px) rotate(' + (a * amount).toFixed(2) + 'deg) scaleY(' + (1 + .1 * e * amount).toFixed(3) + ')';
-    });
-  }
-  if (window.SJ_STILL) { window.SJ_MAGIC = function (m, late) { opened = openAt(m); meadow.magic.value = m; s = 0; time = 13 + (late || 0); if (late !== undefined) { $('fall').classList.add('seen'); drift(1); } draw(0); }; window.SJ_STILL = function (q, t) { opened = 1; $('fall').classList.add('seen'); s = q; time = t; draw(0); }; window.SJ_NAP = function (t) { nap.still(t, t); }; return; }  // lets a test draw one exact frame
+  if (window.SJ_STILL) { window.SJ_MAGIC = function (m, late) { opened = openAt(m); meadow.magic.value = m; s = 0; time = 13 + (late || 0); draw(0); }; window.SJ_STILL = function (q, t) { opened = 1; s = q; time = t; draw(0); }; window.SJ_NAP = function (t) { nap.still(t, t); }; return; }  // lets a test draw one exact frame
 
   /* draw every object once, small and out of sight, so nothing has to be prepared in the middle of a move */
   var tiny = new THREE.WebGLRenderTarget(16, 16);
@@ -174,7 +156,7 @@
   draw(0); warm(); THREE.DefaultLoadingManager.onLoad = function () { warm(); setTimeout(nap.warm, 400); };
 
   /* Once, just after the page opens: a tiny blue star falls from the top left corner onto the tip of the castle. Its energy
-     snakes down the hill and through the grass to the glass; the rabbit hole opens in it, and the words appear on the black button. */
+     snakes down the hill and through the grass to the glass; the rabbit hole opens in it, and the words on the button light up. */
   function overlay(z) { var c = document.createElement('canvas'), k = Math.min(devicePixelRatio || 1, 2); c.className = 'magic'; c.style.zIndex = z; c.width = innerWidth * k; c.height = innerHeight * k; c.setAttribute('aria-hidden', 'true'); document.body.appendChild(c); var g = c.getContext('2d'); g.scale(k, k); return { c: c, g: g }; }
   function twinkle(g, x, y, r, a, col) { g.globalAlpha = Math.max(0, a); g.fillStyle = col; g.beginPath(); for (var i = 0; i < 8; i++) { var q = i * Math.PI / 4, d = i % 2 ? r * .2 : r; g.lineTo(x + Math.cos(q) * d, y + Math.sin(q) * d); } g.fill(); }
   function shootingStar(done) {
@@ -188,32 +170,31 @@
         var p = at(u); for (i = 0; i < 24; i++) { var a = at(Math.max(0, u - i * .009)), b = at(Math.max(0, u - (i + 1) * .009)); g.globalAlpha = Math.pow(1 - i / 24, 1.7) * .85; g.strokeStyle = i < 6 ? '#eaf6ff' : '#4fa6ff'; g.lineWidth = 1.25 * (1 - i / 24) + .15; g.lineCap = 'round'; g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); g.stroke(); }
         var R = 6, G = g.createRadialGradient(p[0], p[1], 0, p[0], p[1], R); G.addColorStop(0, 'rgba(235,247,255,1)'); G.addColorStop(.2, 'rgba(150,206,255,.6)'); G.addColorStop(1, 'rgba(60,120,255,0)'); g.globalAlpha = 1; g.fillStyle = G; g.fillRect(p[0] - R, p[1] - R, R * 2, R * 2);
       } else {
-        if (!hit) { hit = true; done(); } var z = t - RUN; if (z < .5) twinkle(g, end[0], end[1], 9 * Math.sin(Math.min(1, z / .5) * Math.PI), 1 - z / .5, '#e2f2ff');
+        if (!hit) { hit = true; done(); } var z = t - RUN; if (z < .5) twinkle(g, end[0], end[1], 9 * Math.sin(Math.min(1, z / .5) * Math.PI), 1 - z / .5, '#ffe6b0');
       }
       dust.forEach(function (d) { var a = t - d.t; if (a < 0 || a > d.life) return; var f = 1 - a / d.life; twinkle(g, d.x + d.vx * a, d.y + d.vy * a, d.r * (.5 + .5 * f), Math.min(1, f * 1.7) * (.65 + .35 * Math.sin(a * 17 + d.f)), d.r > .9 ? '#f2f9ff' : '#7cc0ff'); });
       if (t < RUN + 1.5) return true; o.c.remove(); return false;
     };
   }
-  /* the words appear one letter at a time, each with a little sparkle */
+  /* the words catch the light one letter at a time, then give off a few sparkles */
   function lightWords() {
     var b = $('fall'), o = overlay(5), g = o.g, t = 0, made = 0, dust = [], N = letters.length, STEP = .034, box = b.getBoundingClientRect(), where = letters.map(function (l) { var r = l.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2, r.height]; });
     letters.forEach(function (l, i) { l.style.animationDelay = i * STEP + 's'; }); b.classList.add('lit'); SJSound.glints();
     return function (dt) {
       t += dt; g.clearRect(0, 0, innerWidth, innerHeight); o.c.style.opacity = open.style.opacity;
       for (; made < Math.min(N, t / STEP) * 1.6; made++) { var w = where[Math.min(N - 1, Math.floor(made / 1.6))]; dust.push({ x: w[0] + (Math.random() - .5) * 16, y: w[1] + (Math.random() - .5) * w[2] * .9, vx: (Math.random() - .5) * 9, vy: -4 - Math.random() * 13, t: made / 1.6 * STEP + Math.random() * .35, life: .7 + Math.random() * .8, r: 1.6 + Math.random() * Math.random() * 4.5, f: Math.random() * 6 }); }
-      dust.forEach(function (d) { var a = t - d.t; if (a < 0 || a > d.life) return; var f = a / d.life; twinkle(g, d.x + d.vx * a, d.y + d.vy * a, d.r * Math.sin(f * Math.PI), Math.sin(f * Math.PI) * (.7 + .3 * Math.sin(a * 15 + d.f)), d.r > 3 ? '#eef8ff' : '#7cc0ff'); });
-      if (t < N * STEP + 2.2) return true; b.classList.add('seen'); b.classList.remove('lit'); o.c.remove(); return false;
+      dust.forEach(function (d) { var a = t - d.t; if (a < 0 || a > d.life) return; var f = a / d.life; twinkle(g, d.x + d.vx * a, d.y + d.vy * a, d.r * Math.sin(f * Math.PI), Math.sin(f * Math.PI) * (.7 + .3 * Math.sin(a * 15 + d.f)), d.r > 3 ? '#fff6dc' : '#ffb347'); });
+      if (t < N * STEP + 2.2) return true; b.classList.remove('lit'); o.c.remove(); return false;
     };
   }
-  var acts = [], spell = -1, worded = false, loose = 0;
-  function finish() { if (spell === -2) return; spell = -2; opened = 1; worded = true; $('fall').classList.add('seen'); }  // everything in its final state
+  var acts = [], spell = -1, worded = false;
+  function finish() { if (spell === -2) return; spell = -2; opened = 1; worded = true; }  // everything in its final state
   function magic(dt) {  // everything runs on the same clock as the scene, so it stays in step on any device
     if (reduce || s > .3) finish();
     if (spell === -1 && time > 1) { spell = 0; acts.push(shootingStar(function () { if (spell === 0) spell = .0001; })); }
     if (spell > 0) { spell += dt; opened = openAt(spell); if (!worded && spell > meadow.RUNS + .9) { worded = true; acts.push(lightWords()); } if (spell > meadow.RUNS + 4) finish(); }
     meadow.magic.value = spell > 0 ? spell : -1; meadow.magicFade.value = 1 - clamp(s * 9);
     acts = acts.filter(function (f) { return f(dt); });
-    if (worded && !reduce && s < .3) { loose = Math.min(1, loose + dt * .5); drift(loose * loose * (3 - 2 * loose)); }
   }
   // Sound starts by itself where the browser allows it; everywhere else the first tap anywhere starts it.
   SJSound.tryAlone(function () {});

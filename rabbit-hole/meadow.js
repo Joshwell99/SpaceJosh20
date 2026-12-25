@@ -96,15 +96,15 @@ SJ.Meadow = function (small) {
       'void main(){ vec2 uv=gl_FragCoord.xy/uRes; float r=length(vP); vec2 d=uv-uC;',
       ' float b=pow(r,5.)*.55*uWarp; vec2 o=mix(uv,vec2(.5)+d*uZoom*(1.+b*.12),uWarp);',
       ' vec3 h=vec3(texture2D(uHole,o+d*b*.05).r,texture2D(uHole,o).g,texture2D(uHole,o-d*b*.05).b);',
-      // plain glass first: it only magnifies the grass behind it. The hole then opens from the middle, with a thin blue edge.
+      // plain glass first: it only magnifies the grass behind it. The hole then opens from the middle, with a thin golden edge.
       ' float sw=noise(vec3(vP*2.6,uTime*.5)), ro=uOpen*1.75-.3, q=r+(sw-.5)*.42; float cover=max(uMix,smoothstep(ro+.1,ro-.16,q)); if(uOpen>=1.) cover=1.;',
       ' h*=mix(1.18,1.,uMix)*(1.-.35*smoothstep(.72,1.,r)*uWarp);',
       ' if(cover<1.){ vec3 g=texture2D(uPlain,uC+d*(.6+.2*r*r)).rgb*1.35; h=mix(g,h,cover); }',
-      ' h+=vec3(.27,.62,1.)*exp(-pow((q-ro)*9.,2.))*.75*step(.001,uOpen)*(1.-smoothstep(.75,1.,uOpen));',
+      ' h+=vec3(1.,.62,.24)*exp(-pow((q-ro)*9.,2.))*.75*step(.001,uOpen)*(1.-smoothstep(.75,1.,uOpen));',
       ' float edge=smoothstep(.8,1.,r)*uWarp; h=mix(h,vec3(1.,.62,.36),edge*.4);',
       ' float gl=smoothstep(.09,0.,abs(vP.x*.7+vP.y-.72+.12*vP.x*vP.x))*.26+smoothstep(.03,0.,abs(vP.x*.7+vP.y-.95))*.22; gl*=uWarp*smoothstep(1.,.9,r);',
       ' float z=uM-'+RUNS.toFixed(2)+'; float sh=0.; if(z>0.){ float w=z*1.9-1.3; sh=exp(-pow((vP.x*.8-vP.y*.35-w)*5.,2.))*.4+exp(-z*2.6)*.16*smoothstep(.3,1.,r); sh*=uMA*(1.-smoothstep(1.4,2.,z)); }',
-      ' gl_FragColor=vec4(h+vec3(1.,.8,.62)*gl+vec3(.36,.68,1.)*sh, 1.); }'].join('\n')
+      ' gl_FragColor=vec4(h+vec3(1.,.8,.62)*gl+vec3(1.,.66,.28)*sh, 1.); }'].join('\n')
   }));
   lens.renderOrder = 2; glass.add(lens);
 
@@ -145,7 +145,7 @@ SJ.Meadow = function (small) {
       ' c+=vec3(.75,.27,.2)*pow(vY,3.)*.16*abs(dot(vN,uSun));',
       ' float gl=1./(1.+7.*dot(vW-uC,vW-uC)); c+=vec3(.1,.95,.75)*gl*.42*uOpen*(.3+vY);',   // the hole lights the grass around it
       ' c=hz(c,length(vW.xz-vec2(0.,6.)));',
-      ' if(uM>=0.){ float d=max(5.7-vW.z,4.65), L=log(d/4.65)/log(76./4.65); if(L<=1.&&vW.z<1.15){ float q=(vW.x-pathX(d,L))/(.05+d*.014); float al=alive(uM-RUNS*(.3+.7*(1.-L))); c+=vec3(.22,.58,1.)*exp(-q*q)*al*(.12+.5*vY)*.5*uMA; } }'.replace('RUNS', RUNS.toFixed(2)),
+      ' if(uM>=0.){ float d=max(5.7-vW.z,4.65), L=log(d/4.65)/log(76./4.65); if(L<=1.&&vW.z<1.15){ float q=(vW.x-pathX(d,L))/(.05+d*.014); float al=alive(uM-RUNS*(.3+.7*(1.-L))); c+=vec3(1.,.56,.17)*exp(-q*q)*al*(.12+.5*vY)*.5*uMA; } }'.replace('RUNS', RUNS.toFixed(2)),
       ' gl_FragColor=vec4(c,1.); }'].join('\n')
   }));
   grass.frustumCulled = false; scene.add(grass);
@@ -162,14 +162,14 @@ SJ.Meadow = function (small) {
     var pos = [], nxt = [], sd = [], ix = [];
     for (i = 0; i <= n; i++) { t = i / n; var a = pts[i], hill = t < .3, b = (i < n && (pts[i + 1].z < -200) === hill) ? pts[i + 1] : a.clone().multiplyScalar(2).sub(pts[i - 1]); for (var k = -1; k < 2; k += 2) { pos.push(a.x, a.y, a.z); nxt.push(b.x, b.y, b.z); sd.push(k, t); } if (i < n && !(hill && (i + 1) / n >= .3)) { var q = i * 2; ix.push(q, q + 1, q + 2, q + 1, q + 3, q + 2); } }
     var g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('aN', new THREE.Float32BufferAttribute(nxt, 3)); g.setAttribute('aS', new THREE.Float32BufferAttribute(sd, 2)); g.setIndex(ix);
-    var m = new THREE.Mesh(g, new THREE.ShaderMaterial({ side: THREE.DoubleSide, transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, uniforms: { uTime: U.uTime, uM: U.uM, uMA: U.uMA, uView: view },
+    var m = new THREE.Mesh(g, new THREE.ShaderMaterial({ side: THREE.DoubleSide, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { uTime: U.uTime, uM: U.uM, uMA: U.uMA, uView: view },
       vertexShader: 'attribute vec3 aN; attribute vec2 aS; uniform vec2 uView; varying vec2 vS; void main(){ vS=aS; mat4 M=projectionMatrix*viewMatrix; vec4 a=M*vec4(position,1.), b=M*vec4(aN,1.); vec2 d=(b.xy/b.w-a.xy/a.w)*uView; d=normalize(d+vec2(1e-6,0.)); float w=mix(3.6,9.,smoothstep(.3,1.,aS.y)); a.xy+=vec2(-d.y,d.x)*aS.x*w*2./uView*a.w; gl_Position=a; }',
-      fragmentShader: 'varying vec2 vS; uniform float uTime,uM,uMA;' + SJ.noise + PATH + 'void main(){ if(uM<0.) discard; float a=alive(uM-' + RUNS.toFixed(2) + '*vS.y); float x=abs(vS.x); float fl=.72+.5*noise(vec3(vS.y*70.-uTime*5.,uTime*1.3,2.)); float core=smoothstep(.2,.05,x), halo=pow(1.-x,2.6); vec3 c=vec3(.88,.96,1.)*core*.9+vec3(.2,.56,1.)*halo*.62; float end=smoothstep(0.,.02,vS.y)*(1.-smoothstep(.2,.245,vS.y)*step(vS.y,.3001))*smoothstep(.3,.33,vS.y+step(vS.y,.3001)); float I=min(1.6,a*fl*end*uMA); gl_FragColor=vec4(c*I*.72,min(.85,(core*.8+halo*.45)*I)); }' }));
+      fragmentShader: 'varying vec2 vS; uniform float uTime,uM,uMA;' + SJ.noise + PATH + 'void main(){ if(uM<0.) discard; float a=alive(uM-' + RUNS.toFixed(2) + '*vS.y); float x=abs(vS.x); float fl=.72+.5*noise(vec3(vS.y*70.-uTime*5.,uTime*1.3,2.)); float core=smoothstep(.2,.05,x), halo=pow(1.-x,2.6); vec3 c=vec3(1.,.8,.4)*core*.85+vec3(1.,.5,.12)*halo*.5; float end=smoothstep(0.,.02,vS.y)*(1.-smoothstep(.2,.245,vS.y)*step(vS.y,.3001))*smoothstep(.3,.33,vS.y+step(vS.y,.3001)); gl_FragColor=vec4(c*a*fl*end*.62*uMA,1.); }' }));
     m.frustumCulled = false; m.renderOrder = 2; scene.add(m);
     // and round the brass: it starts where the line touches, runs both ways and meets on the far side
-    var ring = new THREE.Mesh(new THREE.TorusGeometry(R, R * .105, 14, 120), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, uniforms: { uTime: U.uTime, uM: U.uM, uMA: U.uMA },
+    var ring = new THREE.Mesh(new THREE.TorusGeometry(R, R * .105, 14, 120), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { uTime: U.uTime, uM: U.uM, uMA: U.uMA },
       vertexShader: 'varying vec3 vP,vN,vV; void main(){ vP=position; vN=normalize(normalMatrix*normal); vec4 m=modelViewMatrix*vec4(position,1.); vV=normalize(-m.xyz); gl_Position=projectionMatrix*m; }',
-      fragmentShader: 'varying vec3 vP,vN,vV; uniform float uTime,uM,uMA;' + SJ.noise + 'void main(){ float t=uM-' + (RUNS - .05).toFixed(2) + '; if(t<0.) discard; float g=abs(atan(vP.y,-vP.x))/3.1416; float a=t-g*.85; float i=smoothstep(-.02,.22,a)*(exp(-a*3.5)*.85+.32*(1.-smoothstep(.7,1.9,a))); float f=pow(max(dot(normalize(vN),vV),0.),1.6); float tw=smoothstep(.78,.95,noise(vP*34.+uTime*3.))*smoothstep(0.,.2,a)*(1.-smoothstep(.8,1.9,a)); gl_FragColor=vec4((vec3(.2,.55,1.)*i*f*1.05+vec3(.85,.95,1.)*(tw*f*.7+i*pow(f,9.)*.5))*uMA,min(.8,i*f*.95)*uMA); }' }));
+      fragmentShader: 'varying vec3 vP,vN,vV; uniform float uTime,uM,uMA;' + SJ.noise + 'void main(){ float t=uM-' + (RUNS - .05).toFixed(2) + '; if(t<0.) discard; float g=abs(atan(vP.y,-vP.x))/3.1416; float a=t-g*.85; float i=smoothstep(-.02,.22,a)*(exp(-a*3.5)*.85+.32*(1.-smoothstep(.7,1.9,a))); float f=pow(max(dot(normalize(vN),vV),0.),1.6); float tw=smoothstep(.78,.95,noise(vP*34.+uTime*3.))*smoothstep(0.,.2,a)*(1.-smoothstep(.8,1.9,a)); gl_FragColor=vec4((vec3(1.,.66,.26)*i*f+vec3(1.,.92,.7)*tw*f*.7)*uMA,1.); }' }));
     ring.renderOrder = 3; glass.add(ring);
   })();
 
@@ -210,7 +210,7 @@ SJ.Meadow = function (small) {
     });
     var az = .128, D = 285, m = new THREE.Mesh(new THREE.PlaneGeometry(27, 20.25), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { uT: { value: t }, uW: { value: win }, uSun: { value: sun }, uM: U.uM, uMA: U.uMA },
       vertexShader: 'varying vec2 vU; varying vec3 vD; void main(){ vU=uv; vD=(modelMatrix*vec4(position,1.)).xyz; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
-      fragmentShader: 'varying vec2 vU; varying vec3 vD; uniform sampler2D uT,uW; uniform vec3 uSun; uniform float uM,uMA; void main(){ float a=texture2D(uT,vU).a; float s=max(dot(normalize(vD),uSun),0.); vec3 c=vec3(.5,.18,.27)*(.75+.5*pow(s,6.)); if(uM>=0.){ float y=mix(.84,.16,smoothstep(0.,.5,uM)); vec2 q=(vU-vec2(.5,y))*vec2(1.33,1.); c+=vec3(.27,.62,1.)*exp(-dot(q,q)*26.)*exp(-uM*1.9)*1.1*uMA; float w=texture2D(uW,vU).a*smoothstep(.12,.5,uM)*(1.-smoothstep(1.7,2.9,uM))*uMA; c=mix(c,mix(vec3(.27,.62,1.),vec3(.62,.85,1.),w*w),w); a=max(a,w*.9); } gl_FragColor=vec4(c,a); }' }));
+      fragmentShader: 'varying vec2 vU; varying vec3 vD; uniform sampler2D uT,uW; uniform vec3 uSun; uniform float uM,uMA; void main(){ float a=texture2D(uT,vU).a; float s=max(dot(normalize(vD),uSun),0.); vec3 c=vec3(.5,.18,.27)*(.75+.5*pow(s,6.)); if(uM>=0.){ float y=mix(.84,.16,smoothstep(0.,.5,uM)); vec2 q=(vU-vec2(.5,y))*vec2(1.33,1.); c+=vec3(1.,.62,.24)*exp(-dot(q,q)*26.)*exp(-uM*1.9)*1.1*uMA; float w=texture2D(uW,vU).a*smoothstep(.12,.5,uM)*(1.-smoothstep(1.7,2.9,uM))*uMA; c=mix(c,mix(vec3(1.,.55,.16),vec3(1.,.86,.5),w*w),w); a=max(a,w*.9); } gl_FragColor=vec4(c,a); }' }));
     m.position.set(Math.sin(az) * D, D * .0935 + 5.6, -Math.cos(az) * D); m.lookAt(0, m.position.y, 0); m.renderOrder = -1; scene.add(m); tip.copy(m.position); tip.y += 6.8;
   })();
 
@@ -250,7 +250,6 @@ SJ.Meadow = function (small) {
   var L0 = new THREE.Vector3(), look = new THREE.Vector3(), proj = new THREE.Vector3();
   return {
     open: U.uOpen, pull: U.uPull, glass: glass,
-    rim: function () { function at(k) { tp.set(0, -R * k, 0).applyMatrix4(glass.matrixWorld).project(camera); return [(tp.x * .5 + .5) * innerWidth, (.5 - tp.y * .5) * innerHeight]; } return { centre: at(0), low: at(1.1) }; },
     magic: U.uM, magicFade: U.uMA, RUNS: RUNS, tip: function () { tp.copy(tip).project(camera); return [(tp.x * .5 + .5) * innerWidth, (.5 - tp.y * .5) * innerHeight]; },
     scene: scene, camera: camera, lens: lens, fly: fly, wide: true,
     resize: function (w, h) { view.value.set(w, h);
