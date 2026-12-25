@@ -47,7 +47,8 @@
   }
   function busy() { return trip && trip.t < (trip.kind === 'hop' ? .8 : .93); }
   // a second, separate swipe while the first is still arriving is remembered, so it never feels ignored
-  function nudge(dir) { if (busy()) { if (trip.kind === 'hop' && trip.t > .3) queued = dir; return; } goTo(at === 0 && dir > 0 ? 2 : at === 2 && dir < 0 ? 0 : at + dir); }
+  var opened = !!window.SJ_STILL;
+  function nudge(dir) { if (!opened) return; if (busy()) { if (trip.kind === 'hop' && trip.t > .3) queued = dir; return; } goTo(at === 0 && dir > 0 ? 2 : at === 2 && dir < 0 ? 0 : at + dir); }
   // on a small screen the contact card can be taller than the page: let it scroll before moving on
   function cardScrolls(el, dir) { var c = el && el.closest && el.closest('.connect'); return c && c.scrollHeight > c.clientHeight + 4 && (dir > 0 ? c.scrollTop + c.clientHeight < c.scrollHeight - 4 : c.scrollTop > 4); }
 
@@ -72,7 +73,7 @@
   }, { passive: false });
   addEventListener('touchend', function () { touch = null; }, { passive: true });
   addEventListener('keydown', function (e) {
-    var k = e.key, onButton = /^(A|BUTTON)$/.test((document.activeElement || {}).tagName); if (e.metaKey || e.ctrlKey || e.altKey) return;
+    var k = e.key, onButton = /^(A|BUTTON)$/.test((document.activeElement || {}).tagName); if (e.metaKey || e.ctrlKey || e.altKey || !opened) return;
     if (k === 'ArrowDown' || k === 'PageDown' || k === 'ArrowRight' || (k === ' ' && !e.shiftKey && !onButton)) { e.preventDefault(); if (!e.repeat) nudge(1); }
     else if (k === 'ArrowUp' || k === 'PageUp' || k === 'ArrowLeft' || (k === ' ' && e.shiftKey && !onButton)) { e.preventDefault(); if (!e.repeat) nudge(-1); }
     else if (k === 'Home') goTo(0); else if (k === 'End') goTo(CONNECT);
@@ -85,7 +86,7 @@
 
   /* 3D */
   var canvas = $('scene'), renderer;
-  try { if (!window.THREE) throw 0; renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: true }); } catch (x) { $('nogl').classList.add('show'); return; }
+  try { if (!window.THREE) throw 0; renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: true }); } catch (x) { $('nogl').classList.add('show'); $('gate').remove(); return; }
   var small = Math.min(innerWidth, innerHeight) < 600, DPR = Math.min(devicePixelRatio || 1, small ? 2.5 : 1.75), SHARP = Math.min(DPR, small ? 2 : 1.25);
   renderer.setClearColor(0x140a24, 1);
   var meadow = SJ.Meadow(small), hole = SJ.Hole(small, DPR, reduce), rt = new THREE.WebGLRenderTarget(4, 4), LU = meadow.lens.material.uniforms, LENS = .7;
@@ -130,7 +131,7 @@
     more.classList.toggle('on', !trip && at > 1 && at < CONNECT);
     nav.classList.toggle('off', s < 1.7);
   }
-  if (window.SJ_STILL) { window.SJ_STILL = function (q, t) { s = q; time = t; draw(0); }; window.SJ_NAP = function (t) { nap.still(t, t); }; return; }  // lets a test draw one exact frame
+  if (window.SJ_STILL) { $('gate').remove(); window.SJ_STILL = function (q, t) { s = q; time = t; draw(0); }; window.SJ_NAP = function (t) { nap.still(t, t); }; return; }  // lets a test draw one exact frame
 
   /* draw every object once, small and out of sight, so nothing has to be prepared in the middle of a move */
   var tiny = new THREE.WebGLRenderTarget(16, 16);
@@ -161,11 +162,14 @@
       if (t < RUN + 1.5) requestAnimationFrame(step); else c.remove();
     })(was);
   }
-  window.SJ_STAR = shootingStar;
-  setTimeout(function () {
-    shootingStar(); var quietAtOpen = !SJSound.playing();
-    SJSound.onStart(function () { if (quietAtOpen) setTimeout(shootingStar, 60); });  // if the browser kept the first one silent, the first touch brings another with its sound
-  }, 900);
+  /* Phones stay silent until a real tap, so the page opens at dusk and that tap brings up the sunset, the music and the shooting star together.
+     Where the browser lets sound play by itself, the sunset simply fades in. */
+  var gate = $('gate');
+  function openGate() {
+    if (opened) return; opened = true; SJSound.wake(); gate.classList.add('gone'); setTimeout(shootingStar, reduce ? 0 : 650); setTimeout(function () { gate.remove(); }, 1300);
+  }
+  gate.addEventListener('click', openGate);
+  SJSound.tryAlone(function (free) { if (free) openGate(); else if (!opened) { gate.classList.add('ask'); gate.focus({ preventScroll: true }); } });
 
   var last = performance.now(), total = 0, seen = 0, tried = null, settled = false;
   requestAnimationFrame(function frame(now) {
