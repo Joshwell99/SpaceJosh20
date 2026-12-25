@@ -141,6 +141,32 @@
   }
   draw(0); warm(); THREE.DefaultLoadingManager.onLoad = function () { warm(); setTimeout(nap.warm, 400); };
 
+  /* an ethereal blue shooting star crosses from the top left just after the page opens; its sparkles fade within about a second and a half */
+  function shootingStar() {
+    if (reduce || s > .15) return; SJSound.star();
+    var c = document.createElement('canvas'), g = c.getContext('2d'), k = Math.min(devicePixelRatio || 1, 2), w = innerWidth, h = innerHeight, dust = [], t = 0, born = 0, RUN = 1.05, was = performance.now(), size = Math.min(1.25, .75 + w / 2600);
+    c.className = 'star'; c.width = w * k; c.height = h * k; c.setAttribute('aria-hidden', 'true'); document.body.appendChild(c);
+    function at(u) { return [w * (-.06 + 1.14 * u), h * (.035 + .1 * u + .12 * u * u)]; }
+    function twinkle(x, y, r, a, blue) { g.globalAlpha = a; g.fillStyle = blue ? '#7cc0ff' : '#f2f9ff'; g.beginPath(); for (var i = 0; i < 8; i++) { var q = i * Math.PI / 4, d = i % 2 ? r * .2 : r; g.lineTo(x + Math.cos(q) * d, y + Math.sin(q) * d); } g.fill(); }
+    (function step(now) {
+      var dt = Math.min(.05, Math.max(0, (now - was) / 1000)); was = now; t += dt; var u = t / RUN; u = u < 1 ? u * (1.25 - .25 * u) : 1.2;
+      g.setTransform(k, 0, 0, k, 0, 0); g.clearRect(0, 0, w, h); g.globalCompositeOperation = 'lighter'; c.style.opacity = open.style.opacity;
+      var p = at(u);
+      if (t < RUN) {
+        for (; born < t * 105; born++) { var v = born / 105 / RUN, q = at(v * (1.25 - .25 * v)); dust.push({ x: q[0] + (Math.random() - .5) * 9, y: q[1] + (Math.random() - .5) * 9, vx: 10 + Math.random() * 22, vy: 5 + Math.random() * 20, t: born / 105, life: .8 + Math.random() * .7, r: (2.4 + Math.random() * Math.random() * 8) * size, f: Math.random() * 6 }); }
+        for (var i = 0; i < 26; i++) { var a = at(Math.max(-.02, u - i * .0165)), b = at(Math.max(-.02, u - (i + 1) * .0165)); g.globalAlpha = Math.pow(1 - i / 26, 1.7) * .85; g.strokeStyle = i < 5 ? '#eaf6ff' : '#4fa6ff'; g.lineWidth = (4.4 * (1 - i / 26) + .3) * size; g.lineCap = 'round'; g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); g.stroke(); }
+        var R = 34 * size, G = g.createRadialGradient(p[0], p[1], 0, p[0], p[1], R); G.addColorStop(0, 'rgba(235,247,255,1)'); G.addColorStop(.14, 'rgba(160,212,255,.75)'); G.addColorStop(.45, 'rgba(80,150,255,.22)'); G.addColorStop(1, 'rgba(60,120,255,0)'); g.globalAlpha = 1; g.fillStyle = G; g.fillRect(p[0] - R, p[1] - R, R * 2, R * 2); twinkle(p[0], p[1], 13 * size, .95, false);
+      }
+      dust.forEach(function (d) { var a = t - d.t; if (a < 0 || a > d.life) return; var f = 1 - a / d.life; twinkle(d.x + d.vx * a, d.y + d.vy * a, d.r * (.5 + .5 * f), Math.min(1, f * 1.7) * (.65 + .35 * Math.sin(a * 17 + d.f)), d.r > 3.4 * size); });
+      if (t < RUN + 1.5) requestAnimationFrame(step); else c.remove();
+    })(was);
+  }
+  window.SJ_STAR = shootingStar;
+  setTimeout(function () {
+    shootingStar(); var quietAtOpen = !SJSound.playing();
+    SJSound.onStart(function () { if (quietAtOpen) setTimeout(shootingStar, 60); });  // if the browser kept the first one silent, the first touch brings another with its sound
+  }, 900);
+
   var last = performance.now(), total = 0, seen = 0, tried = null, settled = false;
   requestAnimationFrame(function frame(now) {
     var raw = (now - last) / 1000, dt = Math.min(Math.max(raw, .001), .05); last = now; time += reduce ? dt * .25 : dt;
