@@ -31,7 +31,7 @@ a { color: var(--aura); text-underline-offset: 4px; }
 /* old film: grain, vignette, a warm light leak */
 .film { position: fixed; inset: 0; z-index: 2; pointer-events: none; overflow: hidden; }
 .grain { position: absolute; inset: -128px; opacity: .06; animation: grain .5s steps(1) infinite; }
-.film::after { content: ""; position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 48%, transparent 52%, rgba(4,2,10,.62) 100%); }
+.film::after { content: ""; position: absolute; inset: 0; background: radial-gradient(ellipse 66% 64% at 50% 49%, rgba(4,2,12,0) 42%, rgba(4,2,12,.06) 52%, rgba(4,2,12,.2) 63%, rgba(4,2,12,.42) 75%, rgba(4,2,12,.64) 87%, rgba(4,2,12,.8) 100%); }
 .leak { position: absolute; inset: -12%; background: radial-gradient(ellipse 42% 85% at 92% 30%, rgba(255,120,50,.38), transparent 70%), radial-gradient(ellipse 28% 60% at 7% 80%, rgba(255,60,120,.24), transparent 70%); mix-blend-mode: screen; animation: leak 9s ease-in-out infinite alternate; }
 @keyframes grain { 0% { transform: translate(0,0) } 17% { transform: translate(-61px,37px) } 34% { transform: translate(43px,-83px) } 51% { transform: translate(-97px,-29px) } 68% { transform: translate(71px,91px) } 85% { transform: translate(-19px,-107px) } }
 @keyframes leak { from { transform: translateX(3%) } to { transform: translateX(-4%) } }
@@ -210,11 +210,11 @@ a { color: var(--aura); text-underline-offset: 4px; }
 <div class="nogl" id="nogl"><p>Your browser can't draw the rabbit hole.<br>The <a href="https://joshwell99.github.io/SpaceJosh20/flat.html">flat version</a> has all the links.</p></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-<script src="sound.js?v=19"></script>
-<script src="meadow.js?v=19"></script>
-<script src="sky.js?v=19"></script>
-<script src="gunther.js?v=19"></script>
-<script src="hole.js?v=19"></script>
-<script src="main.js?v=19"></script>
+<script src="sound.js?v=20"></script>
+<script src="meadow.js?v=20"></script>
+<script src="sky.js?v=20"></script>
+<script src="gunther.js?v=20"></script>
+<script src="hole.js?v=20"></script>
+<script src="main.js?v=20"></script>
 </body>
 </html>
