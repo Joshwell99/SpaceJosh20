@@ -122,7 +122,7 @@
   canvas.addEventListener('click', function () { pick(s); if (overSpider >= 0) { hole.spiders[overSpider].goal = 9; return; } if (at === -1) { goTo(0); return; } if (hovered < 0) return; if (hovered === P.length - 1) goTo(CONNECT); else $('go-' + hovered).click(); });
   if (location.hash === '#connect') s = at = CONNECT;
 
-  var shown = -9, time = 0, invite = 0;  // invite: the button fades in as the rabbit hole opens in the glass, then stays
+  var shown = -9, time = 0, invite = 0;  // invite: the words in the sky, once the rabbit hole has opened in the glass; then they stay
   function clamp(x) { return Math.min(1, Math.max(0, x)); }
   function draw(dt) {
     var under = s >= 1, covered = false, up = clamp(-s), low = Math.max(0, s);
@@ -139,7 +139,8 @@
 
     var o = 1 - clamp(s / .3); open.style.opacity = o; open.style.visibility = o > .01 ? 'visible' : 'hidden'; open.firstElementChild.style.transform = 'translateY(' + (-low * 160) + 'px)';
     h1.style.visibility = up > .3 ? '' : 'hidden'; h1.style.transform = 'translateY(' + (home.y - (1 - up) * innerHeight * 1.3).toFixed(2) + 'px) scale(' + home.k.toFixed(4) + ')';
-    if (bloomed || worded) invite = Math.min(1, invite + dt / .8); var f = clamp(1 - up * 3.2) * invite * invite * (3 - 2 * invite); $('fall').style.opacity = f; $('fall').style.visibility = f > .01 ? '' : 'hidden'; $('down').classList.toggle('on', above() && up > .97); $('further').classList.toggle('on', ground() && invite >= 1 && s < .02 && !up);
+    var lit = $('fall').classList.contains('lit'); if (lit) invite = 1; else if (worded) invite = Math.min(1, invite + dt / .8);  // the letters write themselves in; the words only fade in as a whole when that was skipped
+     var f = clamp(1 - up * 3.2) * invite * invite * (3 - 2 * invite); $('fall').style.opacity = f; $('fall').style.visibility = f > .01 ? '' : 'hidden'; $('down').classList.toggle('on', above() && up > .97); $('further').classList.toggle('on', ground() && invite >= 1 && !lit && s < .02 && !up);
     $('sound').classList.toggle('wait', up > .3 && !SJSound.playing()); fly.tick(dt, above() && up > .45, s);
     $('leak').style.opacity = (.75 + .25 * (1 - clamp((s - .6) / .5))) * (1 - .85 * up);
     SJSound.depth(clamp((s - .15) / 1.0));
