@@ -88,6 +88,8 @@ a { color: var(--aura); text-underline-offset: 4px; }
 .down .touch { display: none; } @media (hover: none), (pointer: coarse) { .down .touch { display: inline; } .down .wheel { display: none; } }
 .sound { transition: opacity .4s, visibility .4s; } .sound.wait { opacity: 0; visibility: hidden; }
 
+#further.on { transition: opacity .4s, visibility .4s; }  /* straight after the words in the sky */
+
 /* chapter 1 */
 .hero { position: fixed; z-index: 3; left: clamp(20px, 7vw, 110px); top: 56%; transform: translateY(-50%); width: min(560px, 46vw); }
 .hero, .card, .connect { opacity: 0; visibility: hidden; transition: opacity .45s, visibility .45s; }
@@ -182,7 +184,7 @@ a { color: var(--aura); text-underline-offset: 4px; }
 <canvas class="fly" id="butterfly" aria-hidden="true"></canvas>
 <button class="down" id="down" type="button"><span class="touch">swipe down</span><span class="wheel">scroll down</span><svg viewBox="0 0 24 34" width="24" height="34" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4l8 7 8-7"/><path d="M4 13.5l8 7 8-7"/><path d="M4 23l8 7 8-7"/></svg></button>
 
-<button class="down" id="further" type="button" aria-label="Fall down the rabbit hole"><svg viewBox="0 0 24 34" width="24" height="34" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4l8 7 8-7"/><path d="M4 13.5l8 7 8-7"/><path d="M4 23l8 7 8-7"/></svg></button>
+<button class="down" id="further" type="button"><span class="touch">swipe down</span><span class="wheel">scroll down</span><svg viewBox="0 0 24 34" width="24" height="34" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4l8 7 8-7"/><path d="M4 13.5l8 7 8-7"/><path d="M4 23l8 7 8-7"/></svg></button>
 
 <section class="hero" id="hero">
   <p class="kicker hard">Hello, I'm Josh</p>
@@ -216,11 +218,11 @@ a { color: var(--aura); text-underline-offset: 4px; }
 <div class="nogl" id="nogl"><p>Your browser can't draw the rabbit hole.<br>The <a href="https://joshwell99.github.io/SpaceJosh20/flat.html">flat version</a> has all the links.</p></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-<script src="sound.js?v=26"></script>
-<script src="meadow.js?v=26"></script>
-<script src="sky.js?v=26"></script>
-<script src="gunther.js?v=26"></script>
-<script src="hole.js?v=26"></script>
-<script src="main.js?v=26"></script>
+<script src="sound.js?v=27"></script>
+<script src="meadow.js?v=27"></script>
+<script src="sky.js?v=27"></script>
+<script src="gunther.js?v=27"></script>
+<script src="hole.js?v=27"></script>
+<script src="main.js?v=27"></script>
 </body>
 </html>
