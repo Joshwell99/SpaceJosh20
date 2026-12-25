@@ -2,29 +2,32 @@
    Above ground the synth is muffled, as if it plays inside the lens. Falling opens the filter. */
 var SJSound = (function () {
   var btn = document.getElementById('sound'), label = btn.querySelector('span');
-  var LOW = Math.min(innerWidth, innerHeight) < 600 ? 750 : 380;  // phone speakers can't play very deep sound
+  var phone = Math.min(innerWidth, innerHeight) < 600, LOW = phone ? 2800 : 600;  // phone speakers can't play deep sound, so the homepage mix is brighter and louder there
   var heard = false, begun = [];
   var ctx, master, lowpass, synthGain, meadowGain, on = true, depth = 0, loading = false;
   // Sound is on by default. Browsers stay silent until the first touch, so the files are fetched early and that touch starts them.
   var files = {};
   function get(url) { return files[url] || (files[url] = fetch(url).then(function (r) { if (!r.ok) throw 0; return r.arrayBuffer(); }).catch(function (e) { delete files[url]; throw e; })); }
-  addEventListener('load', function () { try { wake(); } catch (e) {} });  // plays straight away where the browser allows it, and is loaded and waiting where it doesn't
+  addEventListener('load', function () {
+    if (IOS) ['synth.mp3', 'meadow.mp3'].forEach(function (u) { get(u).catch(function () {}); });  // iPhones are most reliable when sound is set up inside the touch itself
+    else try { wake(); } catch (e) {}
+  });  // plays straight away where the browser allows it, and is loaded and waiting where it doesn't
   function load(url, out) {
     return get(url)
-      .then(function (b) { return new Promise(function (ok, no) { ctx.decodeAudioData(b, ok, no); }); })
+      .then(function (b) { return new Promise(function (ok, no) { ctx.decodeAudioData(b.slice(0), ok, no); }); })
       .then(function (buf) {
         // each file has half a second of wrap-around at both ends, so the loop points avoid mp3 padding
-        var src = ctx.createBufferSource(); src.buffer = buf; src.loop = true;
+        if (!ctx) return; var src = ctx.createBufferSource(); src.buffer = buf; src.loop = true;
         src.loopStart = 0.3; src.loopEnd = 0.3 + (url === 'synth.mp3' ? 24 * 4 * 60 / 82 : 24);
         src.connect(out); src.start(0, 0.3);
       });
   }
   /* iPhones mute web audio when the phone is on silent, unless the page says it is playing music.
      Newer iOS has a setting for that. Older iOS switches over when an ordinary audio element is playing, so a silent one does the job. */
-  var quiet;
+  var IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1), quiet;
   function asMusic() {
-    try { if (navigator.audioSession) { navigator.audioSession.type = 'playback'; return; } } catch (e) {}
-    if (!/iP(hone|ad|od)/.test(navigator.userAgent) && !(navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) return;
+    try { if (navigator.audioSession) { navigator.audioSession.type = 'playback'; } } catch (e) {}
+    if (!IOS) return;
     if (!quiet) {
       var n = 8000, b = new DataView(new ArrayBuffer(44 + n)), w = function (o, t) { for (var i = 0; i < t.length; i++) b.setUint8(o + i, t.charCodeAt(i)); };
       w(0, 'RIFF'); b.setUint32(4, 36 + n, true); w(8, 'WAVEfmt '); b.setUint32(16, 16, true); b.setUint16(20, 1, true); b.setUint16(22, 1, true); b.setUint32(24, 8000, true); b.setUint32(28, 8000, true); b.setUint16(32, 1, true); b.setUint16(34, 8, true); w(36, 'data'); b.setUint32(40, n, true);
@@ -51,8 +54,8 @@ var SJSound = (function () {
     if (!ctx) return;
     var now = ctx.currentTime;
     lowpass.frequency.setTargetAtTime(LOW * Math.pow(16000 / LOW, depth), now, t);
-    synthGain.gain.setTargetAtTime(0.34 + 0.5 * depth, now, t);
-    meadowGain.gain.setTargetAtTime(1.0 - 0.72 * depth, now, t); // a little film crackle always stays
+    var top = phone ? 0.8 : 0.45; synthGain.gain.setTargetAtTime(top + (0.86 - top) * depth, now, t);
+    var wild = phone ? 1.4 : 1; meadowGain.gain.setTargetAtTime(wild + (0.28 - wild) * depth, now, t); // a little film crackle always stays
   }
   function paint() {
     if (on && ctx && ctx.state === 'running' && !heard) { heard = true; begun.forEach(function (f) { f(); }); }
@@ -62,11 +65,13 @@ var SJSound = (function () {
   function wake() {  // only works inside a real tap, click or key press
     if (!on || (ctx && ctx.state === 'running')) return;
     asMusic(); if (!ctx && !start()) return;
-    ctx.resume().then(paint, paint); master.gain.setTargetAtTime(0.8, ctx.currentTime, 0.7); paint();
+    ctx.resume().then(paint, paint);
+    if (IOS && !heard) { var mine = ctx; setTimeout(function () { if (mine === ctx && !heard && ctx.state !== 'running') { ctx.onstatechange = null; try { ctx.close(); } catch (e) {} ctx = null; } }, 700); }
+    master.gain.setTargetAtTime(0.8, ctx.currentTime, 0.25); paint();
   }
   function set(v) {
     if (v === on && ctx) return; on = v;
-    if (v) { if (ctx) master.gain.setTargetAtTime(0.8, ctx.currentTime, 0.7); wake(); }
+    if (v) { if (ctx) master.gain.setTargetAtTime(0.8, ctx.currentTime, 0.25); wake(); }
     else if (ctx) { master.gain.setTargetAtTime(0, ctx.currentTime, 0.15); if (quiet) quiet.pause(); }
     paint();
   }
@@ -77,15 +82,18 @@ var SJSound = (function () {
     if (!ctx) return;
     if (document.hidden) { ctx.suspend(); if (quiet) quiet.pause(); } else if (on) { asMusic(); ctx.resume().then(paint, paint); }
   });
-  /* the shooting star: a faint glassy shimmer that falls in pitch and drifts left to right */
-  function star() {
-    if (!on || !ctx || ctx.state !== 'running') return;
-    var t = ctx.currentTime + .02, out = ctx.createGain(), pan = ctx.createStereoPanner ? ctx.createStereoPanner() : ctx.createGain(); out.gain.value = .05; out.connect(pan); pan.connect(ctx.destination);
-    if (pan.pan) { pan.pan.setValueAtTime(-.7, t); pan.pan.linearRampToValueAtTime(.7, t + 1.3); }
-    [2637, 3520, 3951, 5274].forEach(function (f, i) { var o = ctx.createOscillator(), g = ctx.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(f * 1.12, t); o.frequency.exponentialRampToValueAtTime(f * .84, t + 1.6); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.5 / (i + 1), t + .12 + i * .05); g.gain.exponentialRampToValueAtTime(.0005, t + 1.5 + i * .12); o.connect(g); g.connect(out); o.start(t); o.stop(t + 2.1); });
-    var n = ctx.createBufferSource(), b = ctx.createBuffer(1, ctx.sampleRate * 1.4, ctx.sampleRate), d = b.getChannelData(0); for (var i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; n.buffer = b;
-    var q = ctx.createBiquadFilter(), e = ctx.createGain(); q.type = 'bandpass'; q.Q.value = 2.2; q.frequency.setValueAtTime(7200, t); q.frequency.exponentialRampToValueAtTime(2200, t + 1.3); e.gain.setValueAtTime(0, t); e.gain.linearRampToValueAtTime(.55, t + .25); e.gain.exponentialRampToValueAtTime(.001, t + 1.35); n.connect(q); q.connect(e); e.connect(out); n.start(t);
+  /* the shooting star: a fast rush of air going past on the right, then the faintest sparkle */
+  function whoosh(c, dest, t) {
+    var N = c.sampleRate, len = Math.floor(N * .6), buf = c.createBuffer(1, len, N), d = buf.getChannelData(0), p = 0; for (var i = 0; i < len; i++) { p = p * .82 + (Math.random() * 2 - 1) * .18; d[i] = p * 2.6; }  // softened noise, closer to air than hiss
+    var n = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(), out = c.createStereoPanner ? c.createStereoPanner() : c.createGain(); n.buffer = buf;
+    f.type = 'bandpass'; f.Q.value = .9; f.frequency.setValueAtTime(700, t); f.frequency.exponentialRampToValueAtTime(3400, t + .16); f.frequency.exponentialRampToValueAtTime(600, t + .5);
+    g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(.42, t + .15); g.gain.exponentialRampToValueAtTime(.0004, t + .52);
+    if (out.pan) { out.pan.setValueAtTime(.1, t); out.pan.linearRampToValueAtTime(.85, t + .35); } n.connect(f); f.connect(g); g.connect(out); out.connect(dest); n.start(t);
+    for (i = 0; i < 8; i++) {  // tiny glints, each one quieter
+      var o = c.createOscillator(), e = c.createGain(), at = t + .2 + i * .085 + Math.random() * .05; o.frequency.value = 5200 + Math.random() * 3600; e.gain.setValueAtTime(0, at); e.gain.linearRampToValueAtTime(.009 * (1 - i / 9), at + .004); e.gain.exponentialRampToValueAtTime(.00005, at + .13); o.connect(e); e.connect(out); o.start(at); o.stop(at + .15);
+    }
   }
+  function star() { if (on && ctx && ctx.state === 'running') whoosh(ctx, ctx.destination, ctx.currentTime + .01); }
   paint();
-  return { star: star, playing: function () { return !!(on && ctx && ctx.state === 'running'); }, onStart: function (f) { begun.push(f); if (heard) f(); }, on: function () { set(true); }, depth: function (d) { if (Math.abs(d - depth) > 0.004) { depth = d; apply(0.15); } } };
+  return { star: star, whoosh: whoosh, playing: function () { return !!(on && ctx && ctx.state === 'running'); }, onStart: function (f) { begun.push(f); if (heard) f(); }, on: function () { set(true); }, depth: function (d) { if (Math.abs(d - depth) > 0.004) { depth = d; apply(0.15); } } };
 })();
