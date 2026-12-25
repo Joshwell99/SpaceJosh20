@@ -3,12 +3,12 @@
 var SJSound = (function () {
   var btn = document.getElementById('sound'), label = btn.querySelector('span');
   var LOW = Math.min(innerWidth, innerHeight) < 600 ? 750 : 380;  // phone speakers can't play very deep sound
+  var heard = false, begun = [];
   var ctx, master, lowpass, synthGain, meadowGain, on = true, depth = 0, loading = false;
   // Sound is on by default. Browsers stay silent until the first touch, so the files are fetched early and that touch starts them.
-  try { if (localStorage.getItem('sj-sound') === 'off') on = false; } catch (e) {}
   var files = {};
   function get(url) { return files[url] || (files[url] = fetch(url).then(function (r) { if (!r.ok) throw 0; return r.arrayBuffer(); }).catch(function (e) { delete files[url]; throw e; })); }
-  addEventListener('load', function () { if (on) ['synth.mp3', 'meadow.mp3'].forEach(function (u) { get(u).catch(function () {}); }); });
+  addEventListener('load', function () { try { wake(); } catch (e) {} });  // plays straight away where the browser allows it, and is loaded and waiting where it doesn't
   function load(url, out) {
     return get(url)
       .then(function (b) { return new Promise(function (ok, no) { ctx.decodeAudioData(b, ok, no); }); })
@@ -55,8 +55,9 @@ var SJSound = (function () {
     meadowGain.gain.setTargetAtTime(1.0 - 0.72 * depth, now, t); // a little film crackle always stays
   }
   function paint() {
+    if (on && ctx && ctx.state === 'running' && !heard) { heard = true; begun.forEach(function (f) { f(); }); }
     btn.setAttribute('aria-pressed', on ? 'true' : 'false');
-    label.textContent = !on ? 'Sound off' : loading ? 'Loading' : ctx && ctx.state === 'running' ? 'Sound on' : 'Tap for sound';
+    label.textContent = !on ? 'Sound off' : !heard || ctx.state === 'running' ? 'Sound on' : 'Tap for sound';
   }
   function wake() {  // only works inside a real tap, click or key press
     if (!on || (ctx && ctx.state === 'running')) return;
@@ -65,18 +66,26 @@ var SJSound = (function () {
   }
   function set(v) {
     if (v === on && ctx) return; on = v;
-    try { localStorage.setItem('sj-sound', v ? 'on' : 'off'); } catch (e) {}
     if (v) { if (ctx) master.gain.setTargetAtTime(0.8, ctx.currentTime, 0.7); wake(); }
     else if (ctx) { master.gain.setTargetAtTime(0, ctx.currentTime, 0.15); if (quiet) quiet.pause(); }
     paint();
   }
-  btn.addEventListener('click', function () { if (on && !(ctx && ctx.state === 'running')) wake(); else set(!on); });
+  btn.addEventListener('click', function () { if (on && heard && ctx.state !== 'running') wake(); else set(!on); });
   // the first touch anywhere starts it, and a later one brings it back after a call, Siri or app switching
   ['touchend', 'pointerup', 'click', 'keydown'].forEach(function (e) { addEventListener(e, function (ev) { if (!(ev.target && btn.contains(ev.target))) wake(); }, { passive: true, capture: true }); });
   document.addEventListener('visibilitychange', function () {
     if (!ctx) return;
     if (document.hidden) { ctx.suspend(); if (quiet) quiet.pause(); } else if (on) { asMusic(); ctx.resume().then(paint, paint); }
   });
+  /* the shooting star: a faint glassy shimmer that falls in pitch and drifts left to right */
+  function star() {
+    if (!on || !ctx || ctx.state !== 'running') return;
+    var t = ctx.currentTime + .02, out = ctx.createGain(), pan = ctx.createStereoPanner ? ctx.createStereoPanner() : ctx.createGain(); out.gain.value = .05; out.connect(pan); pan.connect(ctx.destination);
+    if (pan.pan) { pan.pan.setValueAtTime(-.7, t); pan.pan.linearRampToValueAtTime(.7, t + 1.3); }
+    [2637, 3520, 3951, 5274].forEach(function (f, i) { var o = ctx.createOscillator(), g = ctx.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(f * 1.12, t); o.frequency.exponentialRampToValueAtTime(f * .84, t + 1.6); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.5 / (i + 1), t + .12 + i * .05); g.gain.exponentialRampToValueAtTime(.0005, t + 1.5 + i * .12); o.connect(g); g.connect(out); o.start(t); o.stop(t + 2.1); });
+    var n = ctx.createBufferSource(), b = ctx.createBuffer(1, ctx.sampleRate * 1.4, ctx.sampleRate), d = b.getChannelData(0); for (var i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; n.buffer = b;
+    var q = ctx.createBiquadFilter(), e = ctx.createGain(); q.type = 'bandpass'; q.Q.value = 2.2; q.frequency.setValueAtTime(7200, t); q.frequency.exponentialRampToValueAtTime(2200, t + 1.3); e.gain.setValueAtTime(0, t); e.gain.linearRampToValueAtTime(.55, t + .25); e.gain.exponentialRampToValueAtTime(.001, t + 1.35); n.connect(q); q.connect(e); e.connect(out); n.start(t);
+  }
   paint();
-  return { on: function () { set(true); }, depth: function (d) { if (Math.abs(d - depth) > 0.004) { depth = d; apply(0.15); } } };
+  return { star: star, playing: function () { return !!(on && ctx && ctx.state === 'running'); }, onStart: function (f) { begun.push(f); if (heard) f(); }, on: function () { set(true); }, depth: function (d) { if (Math.abs(d - depth) > 0.004) { depth = d; apply(0.15); } } };
 })();
