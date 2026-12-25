@@ -83,17 +83,21 @@ var SJSound = (function () {
     if (!ctx) return;
     if (document.hidden) { ctx.suspend(); if (quiet) quiet.pause(); } else if (on) { asMusic(); ctx.resume().then(paint, paint); }
   });
-  /* the shooting star: a fast rush of air going past on the right, then the faintest sparkle */
+  /* the shooting star: a fast rush of air from the left, then the faintest sparkle */
   function whoosh(c, dest, t) {
-    var N = c.sampleRate, len = Math.floor(N * .6), buf = c.createBuffer(1, len, N), d = buf.getChannelData(0), p = 0; for (var i = 0; i < len; i++) { p = p * .82 + (Math.random() * 2 - 1) * .18; d[i] = p * 2.6; }  // softened noise, closer to air than hiss
+    var N = c.sampleRate, len = Math.floor(N * .75), buf = c.createBuffer(1, len, N), d = buf.getChannelData(0), p = 0; for (var i = 0; i < len; i++) { p = p * .82 + (Math.random() * 2 - 1) * .18; d[i] = p * 2.6; }  // softened noise, closer to air than hiss
     var n = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(), out = c.createStereoPanner ? c.createStereoPanner() : c.createGain(); n.buffer = buf;
-    f.type = 'bandpass'; f.Q.value = .9; f.frequency.setValueAtTime(700, t); f.frequency.exponentialRampToValueAtTime(3400, t + .16); f.frequency.exponentialRampToValueAtTime(600, t + .5);
-    g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(.42, t + .15); g.gain.exponentialRampToValueAtTime(.0004, t + .52);
-    if (out.pan) { out.pan.setValueAtTime(.1, t); out.pan.linearRampToValueAtTime(.85, t + .35); } n.connect(f); f.connect(g); g.connect(out); out.connect(dest); n.start(t);
-    for (i = 0; i < 8; i++) {  // tiny glints, each one quieter
-      var o = c.createOscillator(), e = c.createGain(), at = t + .2 + i * .085 + Math.random() * .05; o.frequency.value = 5200 + Math.random() * 3600; e.gain.setValueAtTime(0, at); e.gain.linearRampToValueAtTime(.009 * (1 - i / 9), at + .004); e.gain.exponentialRampToValueAtTime(.00005, at + .13); o.connect(e); e.connect(out); o.start(at); o.stop(at + .15);
+    f.type = 'bandpass'; f.Q.value = .9; f.frequency.setValueAtTime(700, t); f.frequency.exponentialRampToValueAtTime(3400, t + .26); f.frequency.exponentialRampToValueAtTime(600, t + .66);
+    g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(.42, t + .25); g.gain.exponentialRampToValueAtTime(.0004, t + .7);
+    if (out.pan) { out.pan.setValueAtTime(-.8, t); out.pan.linearRampToValueAtTime(.2, t + .5); } n.connect(f); f.connect(g); g.connect(out); out.connect(dest); n.start(t);
+    glint(c, out, t + .5, 8, .085, .009);
+  }
+  function glint(c, dest, t, n, gap, vol) {  // tiny glints, each one quieter
+    for (var i = 0; i < n; i++) {
+      var o = c.createOscillator(), e = c.createGain(), at = t + i * gap + Math.random() * .05; o.frequency.value = 5200 + Math.random() * 3600; e.gain.setValueAtTime(0, at); e.gain.linearRampToValueAtTime(vol * (1 - i / (n + 1)), at + .004); e.gain.exponentialRampToValueAtTime(.00005, at + .13); o.connect(e); e.connect(dest); o.start(at); o.stop(at + .15);
     }
   }
+  function glints() { if (on && ctx && ctx.state === 'running') glint(ctx, ctx.destination, ctx.currentTime + .05, 14, .1, .008); }
   function star() { if (on && ctx && ctx.state === 'running') whoosh(ctx, ctx.destination, ctx.currentTime + .01); }
   track('synth.mp3').catch(function () {}); track('meadow.mp3').catch(function () {});
   // tells the page whether this browser lets sound start by itself
@@ -102,5 +106,5 @@ var SJSound = (function () {
     wake(); var n = 0; (function look() { if (heard) done(true); else if (++n > 10) done(false); else setTimeout(look, 60); })();
   }
   paint();
-  return { wake: wake, tryAlone: tryAlone, star: star, whoosh: whoosh, playing: function () { return !!(on && ctx && ctx.state === 'running'); }, onStart: function (f) { begun.push(f); if (heard) f(); }, on: function () { set(true); }, depth: function (d) { if (Math.abs(d - depth) > 0.004) { depth = d; apply(0.15); } } };
+  return { wake: wake, tryAlone: tryAlone, star: star, glints: glints, whoosh: whoosh, playing: function () { return !!(on && ctx && ctx.state === 'running'); }, onStart: function (f) { begun.push(f); if (heard) f(); }, on: function () { set(true); }, depth: function (d) { if (Math.abs(d - depth) > 0.004) { depth = d; apply(0.15); } } };
 })();
