@@ -179,7 +179,7 @@ SJ.Meadow = function (small) {
     ring.renderOrder = 3; glass.add(ring);
   })();
 
-  var canopy = SJ.Canopy(U, small); scene.add(canopy.group);
+  var canopy = SJ.Canopy(U, small), canopyQ = new THREE.Quaternion(); scene.add(canopy.group);
 
   /* fireflies and pollen */
   var fn = 150, fp = [], fr = [];
@@ -263,7 +263,7 @@ SJ.Meadow = function (small) {
     resize: function (w, h) { view.value.set(w, h);
       camera.aspect = w / h; this.wide = w / h > 1; camera.fov = this.wide ? 60 : 72; camera.updateProjectionMatrix();
       if (this.wide) { P0.set(0, 1.62, 5.7); L0.set(0, 1.42, 0); } else { P0.set(0, 1.9, 6.2); L0.set(0, 1.15, 0); }
-      canopy.resize(camera.aspect, camera.fov); camera.position.copy(P0); camera.lookAt(L0); camera.rotateX(SJ.UP); canopy.group.position.copy(P0); canopy.group.quaternion.copy(camera.quaternion);
+      canopy.resize(camera.aspect, camera.fov); camera.position.copy(P0); camera.lookAt(L0); camera.rotateX(SJ.UP); canopy.group.position.copy(P0); canopyQ.copy(camera.quaternion);
     },
     everything: function () { canopy.group.visible = grass.visible = ground.visible = glass.visible = true; },
     /* t: 0 standing in the grass, 1 at the surface of the lens. up: 1 looking up through the trees, 0 looking ahead */
@@ -273,7 +273,8 @@ SJ.Meadow = function (small) {
       camera.position.set(0, 0, 0).addScaledVector(P0, k * k).addScaledVector(P1, 2 * k * e).addScaledVector(P2, e * e);
       camera.position.x += px * .28 * k; camera.position.y += py * .1 * k + Math.sin(time * .7) * .012 * k;
       look.copy(L0).lerp(C, Math.min(1, t * 1.7 * (1.6 - .6 * Math.min(1, t * 1.7)))); camera.lookAt(look); if (up) camera.rotateX(up * SJ.UP); camera.updateMatrixWorld();
-      canopy.group.visible = up > .02; glass.visible = up < .6; grass.visible = ground.visible = up < .8;
+      canopy.group.visible = up > .5; canopy.group.quaternion.copy(canopyQ); canopy.group.rotateX((1 - up) * SJ.UP * 1.6);  // close overhead, so it sweeps past quickly and is out of frame before the horizon comes in
+      glass.visible = up < .6; grass.visible = ground.visible = up < .8;
       var d = camera.position.distanceTo(C), m = lens.material.uniforms;
       proj.copy(C).project(camera); m.uC.value.set(proj.x * .5 + .5, proj.y * .5 + .5);
       m.uZoom.value = Math.min(2.4, .44 * 2 * Math.tan(camera.fov * Math.PI / 360) * Math.min(1, camera.aspect) * d / R);
