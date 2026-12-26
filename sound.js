@@ -54,7 +54,7 @@ var SJSound = (function () {
   function tapePlay() {
     if (!tape || !tape.open || !on || tape.on || tape.trying || (ctx && ctx.state === 'running')) return;
     try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {}
-    tapeSide(); tape.trying = true; var p = tape.open.play(), hush = function () {}; [tape.full, tape.fx.star, tape.fx.trail, tape.fx.open].forEach(function (a) { if (a) { var q = a.play(); if (q && q.catch) q.catch(hush); } });
+    tapeSide(); tape.trying = true; var p = tape.open.play(), hush = function () {}; [tape.full, tape.fx.star, tape.fx.trail, tape.fx.open, tape.fx.shutter].forEach(function (a) { if (a) { var q = a.play(); if (q && q.catch) q.catch(hush); } });
     if (p && p.then) p.then(function () { tape.trying = false; if (!on || (ctx && ctx.state === 'running' && unmuted)) { tapeStop(); return; } tape.on = true; paint(); }, function () { tape.trying = false; });
     else { tape.trying = false; tape.on = !tape.open.paused; paint(); }
   }
@@ -159,6 +159,12 @@ var SJSound = (function () {
       for (var i = 0; i < N; i++) { var u = i / (N - 1), t = .02 + 1.58 * Math.pow(u, .94), way = Math.sin(u * 9.4); bell(c, h, t, note(Math.round(9 + 3.2 * way + 2.5 * u)), .02 + .016 * u, .42, way * .65, .012); }
       bell(c, h, 1.65, note(10), .05, 1.5, -.2, .01); bell(c, h, 1.67, note(17), .02, 1.2, .2, .01);
     } },
+    // an old camera: the first curtain, the second a moment later, a small spring settling, in a little room
+    shutter: { len: 1.4, vol: 2.4, make: function (c, out) {
+      var h = hall(c, out, .8, .5);
+      function tick(t, f, q, vol, len) { var n = c.createBufferSource(), b = c.createBuffer(1, Math.floor(.12 * c.sampleRate), c.sampleRate), d = b.getChannelData(0), k = c.createBiquadFilter(), g = c.createGain(); for (var i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; n.buffer = b; k.type = 'bandpass'; k.frequency.value = f; k.Q.value = q; g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.0004, t + len); n.connect(k); k.connect(g); g.connect(h); n.start(t); }
+      tick(.01, 2600, 1.6, .2, .022); tick(.014, 520, 2, .22, .05); tick(.092, 1900, 1.4, .24, .03); tick(.097, 380, 2, .2, .06); tick(.15, 3400, 9, .05, .09);
+    } },
     // the glass wakes up: a breath drawn in, a chord blooming out of it, then three rising notes that stop on a question
     open: { len: 4.6, vol: 1.5, make: function (c, out) {
       var h = hall(c, out, 2.4, .7); air(c, h, 0, 1.15, 380, 2300, .06);
@@ -190,5 +196,5 @@ var SJSound = (function () {
     wake(); var n = 0; (function look() { if (heard) done(true); else if (++n > 10) done(false); else setTimeout(look, 60); })();
   }
   paint();
-  return { wake: wake, tryAlone: tryAlone, star: star, trail: function () { fx('trail'); }, opening: function () { fx('open'); }, fxBuffers: FX, glints: glints, whoosh: whoosh, playing: audible, onStart: function (f) { begun.push(f); if (heard) f(); }, on: function () { set(true); }, depth: function (d) { if (Math.abs(d - depth) > 0.004) { depth = d; apply(0.15); if (tape && tape.on) tapeSide(); } } };
+  return { wake: wake, tryAlone: tryAlone, star: star, trail: function () { fx('trail'); }, opening: function () { fx('open'); }, shutter: function () { fx('shutter'); }, fxBuffers: FX, glints: glints, whoosh: whoosh, playing: audible, onStart: function (f) { begun.push(f); if (heard) f(); }, on: function () { set(true); }, depth: function (d) { if (Math.abs(d - depth) > 0.004) { depth = d; apply(0.15); if (tape && tape.on) tapeSide(); } } };
 })();
