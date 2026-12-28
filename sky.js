@@ -17,8 +17,8 @@ SJ.Canopy = function (U, small) {
     vertexShader: 'attribute float aF; uniform float uTime; varying vec3 vN,vP; varying vec2 vQ; ' + sway + ' void main(){ vP=position; vN=normalize(normalMatrix*normal); vQ=position.xy/-position.z/UT; gl_Position=projectionMatrix*modelViewMatrix*vec4(sway(position,uTime,aF),1.); }'.replace('UT', '.65'),
     fragmentShader: 'varying vec3 vN,vP; varying vec2 vQ;' + SJ.noise + light + 'void main(){ float b=noise(vP*vec3(16.,16.,5.)); float rim=pow(1.-abs(vN.z),2.); vec3 c=vec3(.03,.022,.055)*(.6+.8*b); gl_FragColor=vec4(lit(c,vQ,.3+rim*.9*(.5+b)),1.); }' });
   var leaf = new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: { uTime: U.uTime, uT: { value: leafTex } },
-    vertexShader: 'attribute vec4 aP,aQ; attribute float aB; uniform float uTime; varying vec2 vU,vQ; varying float vB,vF; ' + sway + ' void main(){ vU=uv; vB=aB; float t=uTime*(1.1+aB*.8)+aB*40.; float a=aQ.x+sin(t)*.07; float r=aQ.y+sin(t*.7)*.16; vec2 p=vec2(position.x*.46,position.y); vec3 q=vec3(p.x*cos(r),p.y,p.x*sin(r)); q.yz=vec2(q.y*cos(aQ.z)-q.z*sin(aQ.z),q.y*sin(aQ.z)+q.z*cos(aQ.z)); q.xy=mat2(cos(a),sin(a),-sin(a),cos(a))*q.xy; vF=abs(cos(r)*cos(aQ.z)); vQ=aP.xy/-aP.z/.65; gl_Position=projectionMatrix*modelViewMatrix*vec4(sway(aP.xyz,uTime,aQ.w)+q*aP.w,1.); }',
-    fragmentShader: 'varying vec2 vU,vQ; varying float vB,vF; uniform sampler2D uT;' + light + 'void main(){ vec4 t=texture2D(uT,vU); if(t.a<.5) discard; vec3 c=mix(vec3(.012,.035,.05),vec3(.03,.085,.075),vB)*(.5+t.r); gl_FragColor=vec4(lit(c,vQ,t.r*(.35+.65*vF)*(.5+.7*vB)),1.); }' });
+    vertexShader: 'attribute vec4 aP,aQ; attribute float aB; attribute vec4 aH; uniform float uTime; varying vec2 vU,vQ; varying vec3 vH; varying float vB,vF; ' + sway + ' void main(){ vU=uv; vB=aB; vH=aH.rgb; float t=uTime*(1.1+aB*.8)+aB*40.; float a=aQ.x+sin(t)*.07; float r=aQ.y+sin(t*.7)*.16; vec2 p=vec2(position.x*aH.w,position.y); vec3 q=vec3(p.x*cos(r),p.y,p.x*sin(r)); q.yz=vec2(q.y*cos(aQ.z)-q.z*sin(aQ.z),q.y*sin(aQ.z)+q.z*cos(aQ.z)); q.xy=mat2(cos(a),sin(a),-sin(a),cos(a))*q.xy; vF=abs(cos(r)*cos(aQ.z)); vQ=aP.xy/-aP.z/.65; gl_Position=projectionMatrix*modelViewMatrix*vec4(sway(aP.xyz,uTime,aQ.w)+q*aP.w,1.); }',
+    fragmentShader: 'varying vec2 vU,vQ; varying vec3 vH; varying float vB,vF; uniform sampler2D uT;' + light + 'void main(){ vec4 t=texture2D(uT,vU); if(t.a<.5) discard; vec3 c=mix(vec3(.014,.05,.066),vec3(.035,.115,.105),vB)*(.5+t.r); c=mix(c,vH*(.17+.72*t.r),step(.01,dot(vH,vec3(1.)))*smoothstep(-.2,.8,vU.y)*.8); gl_FragColor=vec4(lit(c,vQ,t.r*(.35+.65*vF)*(.5+.7*vB)),1.); }' });
   // five glowing berries: where they should hang (x as a share of the screen's half width, y), colour, size
   var BERRIES = [[-.52, .72, [1, .3, .78], 1], [.6, .5, [.62, .3, 1], .92], [-.66, -.5, [.66, .34, 1], 1], [.7, -.34, [1, .16, .2], 1.06], [.2, .8, [1, .42, .84], .9]];
   var berry = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, depthTest: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, uniforms: { uTime: U.uTime },
@@ -27,7 +27,7 @@ SJ.Canopy = function (U, small) {
   function build(aspect, tan) {
     while (group.children.length) { var o = group.children.pop(); o.geometry.dispose(); }
     var seed = 7; function R() { seed = (seed * 16807) % 2147483647; return seed / 2147483647; }
-    var pos = [], nor = [], fl = [], ix = [], lp = [], lq = [], lb = [], tall = aspect < 1, twigs = [];
+    var pos = [], nor = [], fl = [], ix = [], lp = [], lq = [], lb = [], lh = [], tall = aspect < 1, twigs = [];
     function at(x, y, d) { return new THREE.Vector3(x * tan * d, y * tan * d, -d); }
     function clear(x, y) { var a = x / (aspect * (tall ? .93 : .62)), b = (y - .02) / (tall ? .36 : .5), c = x / Math.min(.45, aspect * .7), e = (y + .82) / .3; return a * a * a * a + b * b * b * b < 1 || c * c + e * e < 1; }  // room for the title and the arrow
     function tube(pts, r0, r1, f0, f1) {
@@ -38,9 +38,24 @@ SJ.Canopy = function (U, small) {
         if (i < n) for (k = 0; k < K; k++) { var m = base + i * (K + 1) + k; ix.push(m, m + 1, m + K + 1, m + 1, m + K + 2, m + K + 1); }
       });
     }
-    function leaves(x, y, d, ang, f) {
-      if (y < -1.07 || clear(x, y)) return; var p = at(x, y, d), s = (.15 + R() * .13) * (tall ? .86 : 1);
-      lp.push(p.x, p.y, p.z, s * d * .17 * 1.25); lq.push(ang - Math.PI / 2 + (R() - .5) * .5, (R() - .5) * 2.1, (R() - .5) * 1.2, f); lb.push(R());
+    // colour and pairing have their own dice, so the branches keep the shape they had
+    var s2 = 99; function R2() { s2 = (s2 * 16807) % 2147483647; return s2 / 2147483647; }
+    var HUES = [[.16, .36, 1], [.14, .66, .95], [.48, .3, 1], [.48, .3, 1], [1, .32, .72]], NONE = [0, 0, 0];
+    function leafAt(x, y, d, ang, size, f, hue, wide) { if (y < -1.07 || clear(x, y)) return; var p = at(x, y, d); lp.push(p.x, p.y, p.z, size * d * .17 * 1.25); lq.push(ang - Math.PI / 2, (R2() - .5) * .9, (R2() - .5) * .5, f); lb.push(wide < .4 ? .75 + R2() * .25 : R2()); lh.push(hue[0], hue[1], hue[2], wide); }
+    function pair(x, y, d, ang, size, f, hue, wide) { leafAt(x, y, d, ang + .72, size, f, hue, wide); leafAt(x, y, d, ang - .72, size, f, hue, wide); }  // opposite each other, the same size and colour
+    // a willow strand: arcs out of the branch, bends down, and its paired leaves shrink evenly to the tip
+    function willow(x, y, d, ang, len, f0) {
+      var N = tall ? 14 : 17, st = len / N, pts = [at(x, y, d)], h1 = HUES[R2() * 5 | 0], h2 = HUES[R2() * 5 | 0], odd = 3 + (R2() * 4 | 0), drift = (R2() - .5) * .05, big = tall ? .19 : .2;
+      for (var i = 1; i <= N; i++) {
+        var u = i / N, to = -Math.PI / 2 + drift * i, dif = Math.atan2(Math.sin(to - ang), Math.cos(to - ang)); ang += dif * .2; x += Math.cos(ang) * st; y += Math.sin(ang) * st; if (clear(x, y)) break;
+        pts.push(at(x, y, d)); var f = f0 + u * 1.5; pair(x, y, d, ang, big * (1 - .68 * u), f, i === odd ? h1 : i === N - 1 ? h2 : NONE, .32);
+      }
+      if (pts.length > 2) { leafAt(x, y, d, ang, big * .42, f0 + 1.5, h2, .32); tube(pts, .02 * d * .3, .006 * d * .3, f0, f0 + 1.5 * (pts.length - 1) / N); }
+    }
+    function leaves(x, y, d, ang, f, along, u) {
+      if (y < -1.07 || clear(x, y)) return; for (var i = 0; i < 5; i++) R();  // the old dice, still rolled so nothing else moves
+      var s = (.205 - .095 * u) * (tall ? .86 : 1), hue = R2() < .1 ? HUES[R2() * 5 | 0] : NONE;
+      if (u === 1) leafAt(x, y, d, along, s, f, hue, .44); else pair(x, y, d, along, s, f, hue, .44);
     }
     function grow(x, y, d, ang, len, r, lv, f0, root) {
       var N = lv ? 7 : 11, pts = [at(x, y, d)], turn = (R() - .5) * .5, spots = [], st = len / N, f1 = f0 + [.5, .35, .25][lv];
@@ -50,17 +65,23 @@ SJ.Canopy = function (U, small) {
       spots.forEach(function (q, i) {
         if (lv < 2 && q[4] > (lv ? .15 : .12)) { var k = lv ? (R() < .5 ? 1 : 0) : (R() < .8 ? 1 : 2); while (k--) { var sd = (i + k) % 2 ? 1 : -1; grow(q[0], q[1], q[2], q[3] + sd * (.45 + R() * .6), len * (lv ? .5 : .5) * (.65 + R() * .5) * (1.15 - q[4] * .45), r * (lv ? .42 : .34) * (1.1 - q[4] * .5), lv + 1, q[5]); } }
         if (lv && !clear(q[0], q[1] - .06)) twigs.push(q);
-        if (lv) { if (lv === 2 ? R() < .62 : R() < .3) leaves(q[0], q[1], q[2], q[3] + (i % 2 ? 1 : -1) * (.35 + R() * .7), q[5]); }
+        if (lv) { if (lv === 2 ? R() < .62 : R() < .3) leaves(q[0], q[1], q[2], q[3] + (i % 2 ? 1 : -1) * (.35 + R() * .7), q[5], q[3], q[4] * .95); }
       });
-      if (lv) { var e = spots[spots.length - 1]; leaves(e[0], e[1], e[2], e[3], e[5]); }
+      if (lv) { var e = spots[spots.length - 1]; leaves(e[0], e[1], e[2], e[3], e[5], e[3], 1); }
     }
     var a = aspect, w = tall ? 1 : 1.25;  // start x, start y, heading, length, thickness
     [[-a * 1.1, 1.0, -.5, .8 * w, .15], [a * 1.12, .92, Math.PI + .42, .85 * w, .17], [-a * .35, 1.2, -1.25, .5, .08], [a * .4, 1.22, -1.9, .5, .08],
      [-a * 1.14, -.42, tall ? -.95 : -.15, tall ? .5 : .75, .13], [a * 1.14, -.6, tall ? Math.PI - .5 : Math.PI + .1, tall ? .42 : .75, .12], [-a * 1.15, .45, .25, tall ? .3 : .6, .1], [a * 1.15, .3, Math.PI - .3, tall ? .3 : .6, .1]
     ].forEach(function (b) { var d = 3 + R(), side = Math.abs(b[0]) > a, k = b[0] < 0 ? -1 : 1; grow(b[0], b[1], d, b[2], b[3], b[4] * (tall ? .62 : 1), 0, 0, [b[0], b[1], side ? k * .55 : k * .06, side ? -Math.sin(b[2]) * .16 : .5, d]); });
+    // strands hang from real twigs near these places: a loose left and right rhythm, never an exact mirror
+    (tall ? [[-.8, .95, .5], [-.38, .98, .42], [.3, 1, .4], [.74, .9, .5], [.92, .3, .3], [-.9, -.42, .34]] : [[-.86, .8, .7], [-.66, .92, .55], [-.4, .97, .42], [.36, .98, .4], [.62, .9, .6], [.84, .78, .75], [-.92, -.1, .5], [.93, -.2, .5]]).forEach(function (w) {
+      var best = null, bd = 9; twigs.forEach(function (q) { var d = Math.hypot((q[0] - w[0] * a) / Math.max(.6, a), q[1] - w[1]); if (d < bd) { bd = d; best = q; } });
+      if (best) willow(best[0], best[1], best[2], best[3], w[2] * (.85 + R2() * .3), best[5]);
+    });
     var g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('aF', new THREE.Float32BufferAttribute(fl, 1)); g.setIndex(ix);
     var L = new THREE.InstancedBufferGeometry(); L.setIndex([0, 1, 2, 1, 3, 2]); L.setAttribute('position', new THREE.Float32BufferAttribute([-.5, 0, 0, .5, 0, 0, -.5, 1, 0, .5, 1, 0], 3)); L.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 1, 0, 0, 1, 1, 1], 2));
     L.setAttribute('aP', new THREE.InstancedBufferAttribute(new Float32Array(lp), 4)); L.setAttribute('aQ', new THREE.InstancedBufferAttribute(new Float32Array(lq), 4)); L.setAttribute('aB', new THREE.InstancedBufferAttribute(new Float32Array(lb), 1));
+    L.setAttribute('aH', new THREE.InstancedBufferAttribute(new Float32Array(lh), 4));
     var bp = [], bc = []; BERRIES.forEach(function (b) {  // each hangs from the real twig nearest to its spot
       var best = null, bd = 9; twigs.forEach(function (q) { var d = Math.hypot((q[0] - b[0] * a) / Math.max(.6, a), q[1] - b[1]); if (d < bd && Math.abs(q[0]) < a * .84) { bd = d; best = q; } }); if (!best) return;
       var p = at(best[0], best[1], best[2]).multiplyScalar(.93), s = best[2] * .93 * tan * (tall ? .22 : .32) * b[3]; bp.push(p.x, p.y, p.z, s); bc.push(b[2][0], b[2][1], b[2][2], best[5]); });
