@@ -175,19 +175,58 @@ SJ.Hole = function (small, DPR, reduce) {
   leafTex.anisotropy = 4;
   var lg = new THREE.PlaneGeometry(1, 1, 4, 5); lg.translate(0, .5, 0);
   (function () { var a = lg.attributes.position; for (var i = 0; i < a.count; i++) { var x = a.getX(i), y = a.getY(i); a.setZ(i, -Math.abs(x) * .35 * -1 - y * y * .38); } lg.computeVertexNormals(); })();
-  var LN = small ? 1400 : 3200, leaves = new THREE.InstancedMesh(lg, new THREE.ShaderMaterial({
+  // most leaves are quiet greens and teals; now and then one pair blushes blue, violet or pink toward its tips
+  var BLUSH = ['#2f6bff', '#37b6ff', '#8a5bff', '#8a5bff', '#ff5fbe'].map(function (c) { return new THREE.Color(c); }), PLAIN = new THREE.Color(0, 0, 0);
+  function blush(f) { return BLUSH[f() * BLUSH.length | 0]; }
+  var seed2 = 4711; function R() { seed2 = (seed2 * 16807) % 2147483647; return seed2 / 2147483647; }
+  var LN = small ? 1400 : 3200, SN = small ? 2300 : 4200, leaves = new THREE.InstancedMesh(lg, new THREE.ShaderMaterial({
     side: THREE.DoubleSide, transparent: true, uniforms: litU({ uTex: { value: leafTex } }),
-    vertexShader: 'uniform float uTime,uSq; varying vec3 vW,vN; varying vec2 vU; varying float vR; void main(){ vU=uv; vec4 o=instanceMatrix*vec4(0.,0.,0.,1.); vR=fract(o.z*7.31+o.x*3.7); vec3 p=position; p.z+=sin(uTime*1.1+vR*30.)*.09*p.y; p.x+=sin(uTime*.8+vR*50.)*.05*p.y; vec4 w=instanceMatrix*vec4(p,1.); w.x+=o.x*(uSq-1.); vW=w.xyz; vN=normalize(mat3(instanceMatrix)*normal); gl_Position=projectionMatrix*viewMatrix*w; }',
-    fragmentShader: 'varying vec3 vW,vN; varying vec2 vU; varying float vR; uniform sampler2D uTex;\n' + LIT + FADE + 'void main(){ vec4 t=texture2D(uTex,vU); if(t.a<.5) discard; vec3 n=normalize(vN); vec3 v=normalize(cameraPosition-vW); if(dot(n,v)<0.) n=-n; float lm=dot(t.rgb,vec3(.3,.55,.15)); vec3 alb=mix(vec3(.05,.085,.03),mix(vec3(.17,.46,.15),vec3(.52,.55,.14),vR),smoothstep(.15,.72,lm)); vec3 c=lit(alb,n,vW)*1.3; c+=alb*vec3(1.,.55,.2)*pow(max(-normalize(cameraPosition-vW).z*-1.,0.),2.)*.55; vec3 l=normalize(uLP-vW); float ld=length(uLP-vW); c+=alb*uLC*max(dot(-n,l),0.)*.7*(150./(150.+ld*ld)); c+=vec3(1.,.8,.55)*pow(max(dot(n,normalize(v+l)),0.),40.)*.22; gl_FragColor=vec4(hz(c,vW),fade(vW)); }'
-  }), LN);
+    vertexShader: 'uniform float uTime,uSq; varying vec3 vW,vN; varying vec2 vU; varying vec3 vC; varying float vR; void main(){ vU=uv; vC=vec3(0.);\n#ifdef USE_INSTANCING_COLOR\n vC=instanceColor;\n#endif\n vec4 o=instanceMatrix*vec4(0.,0.,0.,1.); vR=fract(o.z*7.31+o.x*3.7); vec3 p=position; p.z+=sin(uTime*1.1+vR*30.)*.09*p.y; p.x+=sin(uTime*.8+vR*50.)*.05*p.y; vec4 w=instanceMatrix*vec4(p,1.); w.x+=o.x*(uSq-1.); vW=w.xyz; vN=normalize(mat3(instanceMatrix)*normal); gl_Position=projectionMatrix*viewMatrix*w; }',
+    fragmentShader: 'varying vec3 vW,vN,vC; varying vec2 vU; varying float vR; uniform sampler2D uTex;\n' + LIT + FADE + 'void main(){ vec4 t=texture2D(uTex,vU); if(t.a<.5) discard; vec3 n=normalize(vN); vec3 v=normalize(cameraPosition-vW); if(dot(n,v)<0.) n=-n; float lm=dot(t.rgb,vec3(.3,.55,.15)); vec3 alb=mix(vec3(.05,.085,.03),mix(mix(vec3(.09,.4,.34),vec3(.17,.46,.15),smoothstep(.2,.5,vR)),vec3(.5,.54,.15),smoothstep(.55,1.,vR)),smoothstep(.15,.72,lm)); float bl=step(.01,dot(vC,vec3(1.)))*smoothstep(-.15,.75,vU.y); alb=mix(alb,vC*(.3+1.*lm),bl); vec3 c=lit(alb,n,vW)*1.3; c+=vC*bl*(.24+.42*lm); c+=alb*vec3(1.,.55,.2)*pow(max(-normalize(cameraPosition-vW).z*-1.,0.),2.)*.55; vec3 l=normalize(uLP-vW); float ld=length(uLP-vW); c+=alb*uLC*max(dot(-n,l),0.)*.7*(150./(150.+ld*ld)); c+=vec3(1.,.8,.55)*pow(max(dot(n,normalize(v+l)),0.),40.)*.22; gl_FragColor=vec4(hz(c,vW),fade(vW)); }'
+  }), LN + SN);
   (function () {
     var m = new THREE.Matrix4(), X = new V3(), Y = new V3(), Z = new V3(), p = new V3(), s = new V3();
-    for (var i = 0; i < LN; i++) {
-      var j = rnd() * ANG.length | 0, c = TOP - Math.floor(rnd() * (TOP - BOT) / 4.5) * 4.5, z = c - Math.pow(rnd(), 1.6) * 4; vineAt(j, z, p);  // bunches, not an even spread
-      var a = rnd() * 6.283; p.x += Math.cos(a) * .22; p.y += Math.sin(a) * .22;
-      Y.set(Math.cos(a), Math.sin(a) - .75, (rnd() - .5) * 1.1).normalize(); Z.set((rnd() - .5) * .9, .45 + (rnd() - .5) * .6, .8).normalize();
-      X.crossVectors(Y, Z).normalize(); Z.crossVectors(X, Y); m.makeBasis(X, Y, Z); var k = .5 + rnd() * rnd() * 1.35; m.scale(s.set(k * .92, k, k)); m.setPosition(p); leaves.setMatrixAt(i, m);
+    for (var i = 0; i < LN * 9; i++) rnd();  // keeps everything placed after the leaves exactly where it was
+    var n = 0;
+    function put(at, dir, face, len, wide, col) {
+      if (n >= LN + SN) return; Y.copy(dir).normalize(); Z.copy(face); X.crossVectors(Y, Z).normalize(); Z.crossVectors(X, Y);
+      m.makeBasis(X, Y, Z); m.scale(s.set(len * wide, len, len)); m.setPosition(at); leaves.setMatrixAt(n, m); leaves.setColorAt(n, col); n++;
     }
+    /* Order inside, chaos outside: along a stem the leaves come in opposite pairs, each pair turned a quarter from the last and sized by one smooth curve.
+       Where a bunch starts, how long it is and which way it faces is left to chance. */
+    var q = new V3(), d = new V3(), f = new V3();
+    while (n < LN) {
+      var j = R() * ANG.length | 0, z0 = TOP - R() * (TOP - BOT), pairs = 5 + (R() * 6 | 0), turn = R() * 6.283, big = .62 + R() * R() * .95, odd = 2 + (R() * pairs | 0), hue = blush(R);
+      for (var k = 0; k < pairs && n < LN; k++) {
+        var u = (k + .5) / pairs, len = big * (.42 + .78 * Math.sin(Math.pow(u, .7) * Math.PI)), z = z0 - k * .68 * (1 - .03 * k), a = turn + k * 1.5708;
+        for (var e = 0; e < 2; e++) {
+          var b = a + e * Math.PI; vineAt(j, z, p); p.x += Math.cos(b) * .2; p.y += Math.sin(b) * .2;
+          d.set(Math.cos(b), Math.sin(b) - .42, -.42 + (R() - .5) * .3); f.set((R() - .5) * .5, .4 + (R() - .5) * .35, .85).normalize(); put(p, d, f, len, .86, k === odd || k === pairs - 1 ? hue : PLAIN);
+        }
+      }
+    }
+    /* willow strands: a stem that leaves the vine, bends under its own weight and ends in a small curl, with paired leaves shrinking toward the tip */
+    var sp = [], sn = [], si = [], T0 = new V3(), side = new V3(), up = new V3(), w = new V3(), STR = small ? 64 : 110;
+    for (i = 0; i < STR; i++) {
+      j = i % ANG.length; z = TOP - 5 - (i + .2 + R() * .6) / STR * (TOP - BOT - 14); vineAt(j, z, p);
+      var ang = Math.atan2(p.y, p.x), high = p.y > 0, L = (high ? 3.5 : 2.9) + R() * R() * 2.8, N = 11 + (R() * 4 | 0), st = L / N, curl = (R() < .5 ? -1 : 1) * (.05 + R() * .07), h1 = blush(R), h2 = blush(R), at1 = 3 + (R() * 3 | 0);
+      T0.set(-Math.cos(ang) * .75 + (R() - .5) * .5, high ? .35 : 1.15, .25 + (R() - .5) * .5).normalize(); q.copy(p); var base = sp.length / 3;
+      for (k = 0; k <= N; k++) {
+        u = k / N; side.set(-T0.y, T0.x, 0).normalize(); up.crossVectors(side, T0).normalize(); var r = .034 * (1 - u) + .008;
+        for (e = 0; e < 5; e++) { a = e / 5 * 6.283; w.copy(side).multiplyScalar(Math.cos(a)).addScaledVector(up, Math.sin(a)); sp.push(q.x + w.x * r, q.y + w.y * r, q.z + w.z * r); sn.push(w.x, w.y, w.z); if (k < N) { var g0 = base + k * 5 + e, g1 = base + k * 5 + (e + 1) % 5; si.push(g0, g1, g0 + 5, g1, g1 + 5, g0 + 5); } }
+        if (k > 0) {
+          len = (.4 + L * .05) * Math.pow(1 - u * .8, .8) * (.8 + .2 * Math.min(1, k / 2)); f.set(0, .22, 1).normalize(); var col = k === at1 || k === at1 + 5 ? h1 : k === N - 1 ? h2 : PLAIN;  // the odd pair, and the tip
+          for (e = -1; e < 2; e += 2) { d.copy(T0).multiplyScalar(.72).addScaledVector(side, e * .8); d.z += .12; put(q, d, f, len, .44, col); }
+          if (k === N) put(q, T0, f, len, .5, h2);
+        }
+        q.addScaledVector(T0, st); T0.y -= .2 + .1 * u; T0.x += curl * (1 + u * 4) * .5; T0.normalize();
+      }
+    }
+    var sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.Float32BufferAttribute(sp, 3)); sg.setAttribute('normal', new THREE.Float32BufferAttribute(sn, 3)); sg.setIndex(si);
+    var stems = new THREE.Mesh(sg, new THREE.ShaderMaterial({ transparent: true, uniforms: litU(),
+      vertexShader: 'uniform float uSq; varying vec3 vW,vN; void main(){ vW=position; vW.x*=uSq; vN=normal; gl_Position=projectionMatrix*viewMatrix*vec4(vW,1.); }',
+      fragmentShader: 'varying vec3 vW,vN;\n' + LIT + FADE + 'void main(){ vec3 c=lit(vec3(.13,.2,.13),normalize(vN),vW)*1.2; gl_FragColor=vec4(hz(c,vW),fade(vW)); }' }));
+    stems.frustumCulled = false; scene.add(stems); leaves.count = n;
   })();
   leaves.frustumCulled = false; scene.add(leaves);
 
@@ -462,7 +501,7 @@ SJ.Hole = function (small, DPR, reduce) {
     tw.forEach(function (c) { for (var i = 0; i < 7; i++) { var q = c.getPointAt(.35 + rnd() * .65); lf.push([q.x, q.y, q.z, rnd() * 6.3, .4 + rnd() * .35]); } });
     for (k = 0; k < 16; k++) { u = k < 8 ? rnd() * .2 : .72 + rnd() * .28; q = main.getPointAt(u); lf.push([q.x, q.y - .1, q.z + .2, rnd() * 6.3, .42 + rnd() * .35]); }
     var lm = leaves.material.clone(); lm.uniforms = leaves.material.uniforms; lm.vertexShader = leaves.material.vertexShader.replace('w.x+=o.x*(uSq-1.);', 'w=modelMatrix*w;').replace('vN=normalize(mat3(instanceMatrix)*normal)', 'vN=normalize(mat3(modelMatrix)*mat3(instanceMatrix)*normal)');
-    var L = new THREE.InstancedMesh(lg, lm, lf.length), M = new THREE.Matrix4(), Q = new THREE.Quaternion(); lf.forEach(function (d, i) { Q.setFromEuler(new THREE.Euler(.35 + rnd() * .4, (rnd() - .5) * .8, Math.PI + (d[3] - 3.14) * .5)); M.compose(new V3(d[0], d[1], d[2]), Q, new V3(d[4], d[4] * 1.1, d[4])); L.setMatrixAt(i, M); }); L.frustumCulled = false; perch.add(L);
+    var L = new THREE.InstancedMesh(lg, lm, lf.length), M = new THREE.Matrix4(), Q = new THREE.Quaternion(); lf.forEach(function (d, i) { Q.setFromEuler(new THREE.Euler(.35 + rnd() * .4, (rnd() - .5) * .8, Math.PI + (d[3] - 3.14) * .5)); M.compose(new V3(d[0], d[1], d[2]), Q, new V3(d[4], d[4] * 1.1, d[4])); L.setMatrixAt(i, M); L.setColorAt(i, i % 9 === 4 ? BLUSH[(i / 9 | 0) * 2 % 5] : PLAIN); }); L.frustumCulled = false; perch.add(L);
     [[-3.3, 1.15, -.5, '#ff7a8a'], [4.6, .15, .2, '#7cffb2'], [2.6, -2.5, .3, '#ffc56b']].forEach(function (f) { var h = halo(f[3], .9, .55); h.position.set(f[0], f[1], f[2]); perch.add(h); });
   })();
   // the run: he is already part-way across the sky when you turn to the letter, comes round and down to it, and is there in RUNT seconds at the pace of a real gallop
